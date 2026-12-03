@@ -10,12 +10,14 @@ import fs from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { spawn, spawnSync } from 'node:child_process';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { Weather } from './weather.js';
 import { GolfReport } from './golf.js';
 import { plutoUrl, plutoGuide } from './pluto.js';
 import { DVR } from './dvr.js';
 import { LiveBuffer } from './livebuffer.js';
+import { IAProxy } from './ia.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const root = path.join(here, 'ui');
@@ -24,6 +26,8 @@ const host = process.env.HOST || '127.0.0.1';
 // your own videos (folder() channels) and the DVR's recordings; default ./media
 const mediaRoot = process.env.MEDIA_ROOT || path.join(here, 'media');
 if (!process.env.MEDIA_ROOT) fs.mkdirSync(mediaRoot, { recursive: true });
+// a Plex library's files (programs with lib: paths, from tools/plex.py), usually a mounted share
+const libraryRoot = process.env.LIBRARY_ROOT || '/Volumes/PlexMediaServer';
 const lineupPath = path.join(root, 'data', 'lineup.json');
 const cacheDir = path.join(here, 'tools', '.cache', 'weather');
 const weather = new Weather(cacheDir);
@@ -56,17 +60,34 @@ const fill43 = (p) => `yadif=deint=interlaced,${p.box ? `crop=${p.box[0]}:ih:${p
   + 'scale=640:480,setsar=1,format=yuv420p';
 const MP4_OUT = ['-g', '48', '-keyint_min', '48', '-sc_threshold', '0', '-c:a', 'aac', '-ac', '2', '-ar', '48000', '-b:a', '160k',
   '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof', '-avoid_negative_ts', 'make_zero', 'pipe:1'];
+// Level the sound of files like a cable headend. Films are mixed quiet and wide (often
+// -40 LUFS and below) next to commercials at -14, so a CRT's speaker either can't get
+// loud enough or the ads blast. The TV's own remote does the volume, so the box sends
+// everything as loud as it goes without distorting: loudnorm levels to -11, then a
+// limited +4 dB lands near -9. loudnorm looks 3 s ahead, which a file's 10 s opening
+// burst covers; live streams arrive in real time and are left alone.
+const LEVEL = ['-af', 'aformat=channel_layouts=stereo,loudnorm=I=-11:LRA=7:TP=-1,volume=4dB,'
+  + 'alimiter=limit=0.93:attack=3:release=80:level=false,aresample=48000'];
+// A live stream: a second of it tells ffmpeg all it needs (the default probes five), and a
+// rendition pinned to a local playlist (oneRendition) reaches its pieces over https.
+const HLS_IN = ['-analyzeduration', '1000000', '-probesize', '1000000', '-protocol_whitelist', 'file,http,https,tcp,tls,crypto,data'];
+const RECONNECT = ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000'];
+const liveInput = (u) => [...(u.startsWith('http') ? RECONNECT : []), ...HLS_IN, '-i', u];
 
 // ── lineup (re-read when the build rewrites it) ───────────────────────────────
-let lineup = { mtime: 0, programs: {}, channels: [] };
+let lineup = { mtime: 0, programs: {}, channels: [], ia: new Set() };
 function current() {
   const { mtimeMs } = fs.statSync(lineupPath);
   if (mtimeMs !== lineup.mtime) {
     const l = JSON.parse(fs.readFileSync(lineupPath, 'utf8'));
-    lineup = { mtime: mtimeMs, programs: l.programs, channels: l.channels };
+    lineup = { mtime: mtimeMs, programs: l.programs, channels: l.channels,
+      ia: new Set(Object.values(l.programs).map((p) => p.ia).filter(Boolean)) };
   }
   return lineup;
 }
+
+// archive.org files reach ffmpeg through the box (ia.js): only ones the lineup names
+const ia = new IAProxy({ dir: path.join(here, 'tools', '.cache', 'ia'), port, allowed: (file) => current().ia.has(file) });
 
 function program(id) {
   if (id.startsWith('rec:')) return dvr.playable(id.slice(4));
@@ -80,9 +101,66 @@ function channelOf(id) {
   return ch && { num: ch.num, call: ch.call, name: ch.name };
 }
 
-// a live channel's stream address right now (Pluto's are made per session)
+// a live channel's stream address right now (Pluto's are made per session), down to one rendition
 function liveUrl(p) {
-  return p.u.startsWith('pluto:') ? plutoUrl(p.u.slice(6)) : Promise.resolve(p.u);
+  return (p.u.startsWith('pluto:') ? plutoUrl(p.u.slice(6)) : Promise.resolve(p.u)).then(oneRendition);
+}
+
+// One rendition of a live stream, not the whole menu. Handed a master playlist, ffmpeg
+// opens every rendition on it and reads seconds of each before it will start (6-9 s on
+// PBS's four and Pluto's five; one rendition starts in about a second), and it takes
+// the picture from the sharpest and the sound from the first: two downloads it lines up
+// by timestamp, which freeze the picture for as long as the channel's clock jumps back
+// (a free channel's EXT-X-DISCONTINUITY at a new episode or an ad). So the box picks one
+// rendition itself: the smallest at least 480 lines tall (the box shows 480), else the
+// tallest; without sizes on the menu, the lowest bandwidth from 1.4 Mb/s up. Its sound is
+// usually in its own files; when the menu says it isn't (a codecs list with no audio),
+// a two-line playlist of the rendition and its default sound is written for ffmpeg.
+// Any trouble reading the menu keeps the master.
+const hlsDir = path.join(here, 'tools', '.cache', 'hls');
+async function oneRendition(url) {
+  let text;
+  let base = url;
+  try {
+    const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
+    if (!res.ok) return url;
+    text = await res.text();
+    base = res.url || url;
+  } catch {
+    return url;
+  }
+  if (!text.includes('#EXT-X-STREAM-INF:')) return url;
+  const lines = text.split(/\r?\n/);
+  const renditions = [];
+  lines.forEach((line, i) => {
+    if (!line.startsWith('#EXT-X-STREAM-INF:')) return;
+    const uri = lines.slice(i + 1).find((l) => l.trim() && !l.startsWith('#'))?.trim();
+    const codecs = line.match(/CODECS="([^"]*)"/)?.[1] || '';
+    if (!uri || (codecs && !/avc|hvc|hev|vp0?9|av01/i.test(codecs))) return; // no picture in it
+    renditions.push({ line, uri, codecs, h: Number(line.match(/RESOLUTION=\d+x(\d+)/)?.[1]) || 0,
+      bw: Number(line.match(/[:,]BANDWIDTH=(\d+)/)?.[1]) || 0, audio: line.match(/AUDIO="([^"]*)"/)?.[1] });
+  });
+  let pick;
+  if (renditions.some((r) => r.h)) {
+    const tall = renditions.filter((r) => r.h >= 480);
+    pick = (tall.length ? tall : renditions).sort((a, b) => (tall.length ? a.h - b.h : b.h - a.h) || b.bw - a.bw)[0];
+  } else {
+    const enough = renditions.filter((r) => r.bw >= 1400000);
+    pick = (enough.length ? enough : renditions).sort((a, b) => (enough.length ? a.bw - b.bw : b.bw - a.bw))[0];
+  }
+  if (!pick) return url;
+  const abs = (u) => { try { return new URL(u, base).href; } catch { return u; } };
+  const sounds = lines.filter((l) => l.startsWith('#EXT-X-MEDIA:') && l.includes('TYPE=AUDIO') && l.includes('URI="')
+    && pick.audio && l.includes(`GROUP-ID="${pick.audio}"`));
+  if (!sounds.length || !pick.codecs || /mp4a|ac-3|ec-3|opus|flac/i.test(pick.codecs)) return abs(pick.uri);
+  const sound = sounds.find((l) => l.includes('DEFAULT=YES')) || sounds[0];
+  const list = ['#EXTM3U', ...lines.filter((l) => /^#EXT-X-(VERSION|INDEPENDENT-SEGMENTS)/.test(l)),
+    sound.replace(/URI="([^"]*)"/, (_, u) => `URI="${abs(u)}"`),
+    pick.line.replace(/,?(SUBTITLES|CLOSED-CAPTIONS)="[^"]*"/g, ''), abs(pick.uri), ''].join('\n');
+  fs.mkdirSync(hlsDir, { recursive: true });
+  const file = path.join(hlsDir, `${crypto.createHash('md5').update(list).digest('hex').slice(0, 12)}.m3u8`);
+  fs.writeFileSync(file, list);
+  return file;
 }
 
 // files that ship with the box (the weather channel's music)
@@ -92,23 +170,55 @@ function appFile(rel) {
   return file;
 }
 
+// a program's file: under MEDIA_ROOT (f), or in the library (lib)
 function mediaFile(p) {
-  const file = path.resolve(mediaRoot, p.f);
-  if (!file.startsWith(path.resolve(mediaRoot) + path.sep)) throw new Error('outside media root');
+  const base = p.lib ? libraryRoot : mediaRoot;
+  const file = path.resolve(base, p.lib || p.f);
+  if (!file.startsWith(path.resolve(base) + path.sep)) throw new Error('outside media root');
   return file;
 }
 
-// Where a program's picture comes from: a file under MEDIA_ROOT, or (p.ia: "identifier/file")
-// streamed from archive.org as it plays, never saved. Seeking is HTTP ranges, so joining
-// mid-episode costs a second or two; a dropped connection picks up where it was.
+// Where a program's picture comes from: a file under MEDIA_ROOT or in the library, or
+// (p.ia: "identifier/file") streamed from archive.org as it plays, never saved. Seeking is
+// HTTP ranges, so joining mid-episode costs a second or two; a dropped connection picks up
+// where it was.
+// An episode filed in parts (Plex's stacked "- pt1", "- pt2") plays as one, through ffmpeg's
+// concat list, so seeking and the timeline run across the whole half hour.
+// The list starts in the part t falls in, at that point (its inpoint), rather than seeking the
+// joined input with -ss: with -readrate, ffmpeg paces a seeked concat from its start, so a
+// tune-in halfway through would wait minutes for its first frame.
+const partsDir = path.join(here, 'tools', '.cache', 'parts');
+const partSecs = new Map();
+function partSeconds(file) {
+  if (!partSecs.has(file)) {
+    const out = spawnSync('ffprobe', ['-v', 'error', '-show_entries', 'format=duration', '-of', 'csv=p=0', file], { encoding: 'utf8' }).stdout;
+    partSecs.set(file, parseFloat(out) || 0);
+  }
+  return partSecs.get(file);
+}
+function partsInput(p, t = 0) {
+  const files = p.parts.map((lib) => mediaFile({ lib }));
+  let i = 0;
+  while (i < files.length - 1 && t >= partSeconds(files[i])) t -= partSeconds(files[i++]);
+  const lines = files.slice(i).map((f, k) => `file '${f.replace(/'/g, "'\\''")}'${k === 0 && t > 0 ? `\ninpoint ${t.toFixed(2)}` : ''}`);
+  fs.mkdirSync(partsDir, { recursive: true });
+  const list = path.join(partsDir, `${crypto.createHash('md5').update(lines.join('\n')).digest('hex').slice(0, 12)}.txt`);
+  fs.writeFileSync(list, lines.join('\n') + '\n');
+  return ['-f', 'concat', '-safe', '0', '-i', list];
+}
+
 function source(p) {
+  if (p.parts?.length > 1) return partsInput(p);
+  // the live buffer: a growing HLS playlist of its pieces, read from its first piece's clock
+  // (so -ss means seconds since tune-in) and followed as it grows; it ends ~30 s after the
+  // recording stops adding pieces
+  if (p.list) return ['-live_start_index', '0', '-m3u8_hold_counters', '8', '-i', p.list];
   if (!p.ia) return ['-i', p.abs || mediaFile(p)];
-  const url = `https://archive.org/download/${p.ia.split('/').map(encodeURIComponent).join('/')}`;
-  return ['-reconnect', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '10', '-rw_timeout', '20000000', '-i', url];
+  return ['-reconnect', '1', '-reconnect_on_network_error', '1', '-reconnect_delay_max', '10', '-rw_timeout', '20000000', '-i', ia.url(p.ia)];
 }
 
 // ── processes: one playback stream at a time (it's one TV), latest frame wins ──
-const active = { play: null, frame: null };
+const active = { play: null, frame: null, subs: null };
 function run(kind, args, res, type, tag = null) {
   if (active[kind]) active[kind].kill('SIGKILL');
   const proc = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', ...args]);
@@ -124,7 +234,8 @@ function run(kind, args, res, type, tag = null) {
   res.on('close', stop);
   proc.on('close', (code) => {
     if (active[kind] === proc) active[kind] = null;
-    if (code && !started && err) console.error(`[${kind}] ${err.trim().split('\n').pop()}`);
+    // name the input, so a failure says which file or stream it was
+    if (code && !started && err) console.error(`[${kind}] ${String(args[args.indexOf('-i') + 1]).split('?')[0]}: ${err.trim().split('\n').pop()}`);
     res.end();
   });
 }
@@ -154,9 +265,9 @@ function playArgs(p, t) {
   if (p.k === 'weather') return musicArgs(p);
   if (p.k === 'rec') {
     // a DVR recording is already the box's 480p, so it streams as is; one still being
-    // written is followed as it grows
+    // written is followed as it grows (the live buffer's playlist follows itself)
     return ['-readrate', '1.5', '-readrate_initial_burst', '10', '-readrate_catchup', '20',
-      ...(p.live ? ['-follow', '1', '-rw_timeout', '8000000'] : []), '-ss', String(t), ...source(p),
+      ...(p.live && p.abs ? ['-follow', '1', '-rw_timeout', '20000000'] : []), '-ss', String(t), ...source(p),
       '-map', '0:v:0', '-map', '0:a:0?', '-c', 'copy', '-bsf:a', 'aac_adtstoasc', '-f', 'mp4', '-movflags', 'frag_keyframe+empty_moov+default_base_moof',
       '-avoid_negative_ts', 'make_zero', 'pipe:1'];
   }
@@ -164,24 +275,22 @@ function playArgs(p, t) {
     return ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000',
       '-i', p.u, ...RADIO_OUT];
   }
-  if (p.k === 'live') {
-    return ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5', '-rw_timeout', '15000000',
-      '-i', p.u, '-vf', FIT, ...VIDEO_ARGS, ...MP4_OUT];
-  }
+  if (p.k === 'live') return [...liveInput(p.u), '-vf', FIT, ...VIDEO_ARGS, ...MP4_OUT];
   // a quick burst so the picture starts at once, then about real time, so a stream never
   // runs far ahead of the viewer (or transcodes a whole film nobody is watching).
   // A commercial is one spot inside a file (a reel of breaks): it starts at its
   // offset and stops at its end.
   const spot = p.k === 'ad';
   const input = [...HWDEC, '-readrate', '1.5', '-readrate_initial_burst', '10', '-readrate_catchup', '20',
-    '-ss', String(spot ? p.o + t : t), ...source(p), ...(spot ? ['-t', String(Math.max(0.5, p.len - t))] : [])];
+    ...(p.parts?.length > 1 ? partsInput(p, t) : ['-ss', String(spot ? p.o + t : t), ...source(p)]),
+    ...(spot ? ['-t', String(Math.max(0.5, p.len - t))] : [])];
   const audio = ['-map', p.ai != null ? `0:${p.ai}` : '0:a:0?'];
   const fit = p.k === 'tape' || spot ? fill43(p) : FIT;
   // picture-based subtitles (Blu-ray PGS, DVD VobSub) get burned in; text ones are drawn by the UI
   const video = p.sub?.k === 'image'
     ? ['-filter_complex', `[0:V:0][0:${p.sub.i}]overlay=(W-w)/2:H-h:format=auto,${fit}[v]`, '-map', '[v]']
     : ['-map', '0:V:0', '-vf', fit];
-  return [...input, ...video, ...audio, ...VIDEO_ARGS, ...MP4_OUT];
+  return [...input, ...video, ...audio, ...LEVEL, ...VIDEO_ARGS, ...MP4_OUT];
 }
 
 // ── DVR and the live buffer ──────────────────────────────────────────────────
@@ -189,12 +298,56 @@ function playArgs(p, t) {
 // folder of the media folder (Recordings/.inprogress), which media servers like Plex skip.
 const work = process.env.DVR_WORK || path.join(mediaRoot, 'Recordings', '.inprogress');
 const resolveLive = (id) => { const p = current().programs[id]; return p?.k === 'live' ? liveUrl(p) : Promise.reject(new Error('not a live channel')); };
-const captureArgs = (u, secs, file) => ['-reconnect', '1', '-reconnect_streamed', '1', '-reconnect_delay_max', '5',
-  '-rw_timeout', '15000000', '-i', u, '-sn', '-dn', '-vf', FIT, ...VIDEO_ARGS, '-g', '48', '-keyint_min', '48',
-  '-c:a', 'aac', '-ac', '2', '-ar', '48000', '-b:a', '160k', '-t', String(secs), '-f', 'mpegts', file];
+// out: the output, one MPEG-TS file unless the caller says otherwise (the live buffer writes pieces)
+const captureArgs = (u, secs, file, out = ['-f', 'mpegts', file]) => [...liveInput(u), '-sn', '-dn', '-vf', FIT, ...VIDEO_ARGS,
+  '-g', '48', '-keyint_min', '48', '-c:a', 'aac', '-ac', '2', '-ar', '48000', '-b:a', '160k', '-t', String(secs), ...out];
 const dvr = new DVR({ root: mediaRoot, work, resolve: resolveLive, captureArgs });
 const liveBuffer = new LiveBuffer({ work, resolve: resolveLive, captureArgs, watching: (id) => active.play?.tag === id,
   ready: () => dvr.ready });
+
+// ── the library share: put it back when it drops ─────────────────────────────
+// A library on a network share drops now and then (a NAS restart, a network blip) and
+// macOS doesn't reconnect it. With LIBRARY_SHARE set (smb://user@host/share; the login
+// comes from the keychain), while the share is out of the mount table the box asks
+// macOS's mounter for it again: every minute at first, every five after ten minutes.
+// Without a saved login the mounter waits on a hidden password dialog, so each try gets
+// 45 seconds, and the first that fails puts Finder's login window up on the Mac's screen
+// instead (once an outage; ten quiet minutes for someone to type it).
+// The mount table, not the folder, says whether it's there: a share that has gone away
+// can hang anything that reads it.
+const SHARE = process.env.LIBRARY_SHARE;
+let mounting = false;
+let shareDown = 0;
+let nextMount = 0;
+let asked = false;
+function keepShare() {
+  if (mounting || !SHARE || os.platform() !== 'darwin' || !libraryRoot.startsWith('/Volumes/')) return;
+  const now = Date.now();
+  const mounted = (spawnSync('/sbin/mount', { encoding: 'utf8' }).stdout || '').includes(` on ${libraryRoot} (`);
+  if (mounted) {
+    if (shareDown) console.log(`[share] ${libraryRoot} is back (${Math.round((now - shareDown) / 60e3)} min out)`);
+    shareDown = 0;
+    asked = false;
+    return;
+  }
+  if (!shareDown) { shareDown = now; console.error(`[share] ${libraryRoot} isn't mounted; reconnecting ${SHARE}`); }
+  if (now < nextMount) return;
+  nextMount = now + (now - shareDown < 10 * 60e3 ? 60e3 : 5 * 60e3);
+  mounting = true;
+  const proc = spawn('osascript', ['-e', `mount volume "${SHARE}"`], { stdio: 'ignore' });
+  const timer = setTimeout(() => proc.kill(), 45e3);
+  proc.on('close', (code) => {
+    clearTimeout(timer);
+    mounting = false;
+    if (code === 0 || asked) return;
+    asked = true;
+    nextMount = Date.now() + 10 * 60e3;
+    console.error('[share] no saved login: asking on the Mac\'s screen');
+    spawn('open', [SHARE], { stdio: 'ignore' });
+  });
+}
+setInterval(keepShare, 30e3).unref();
+keepShare();
 
 // GET /api/live?id=<live program> starts (or keeps) the buffer: { buf, start };
 // POST /api/live/stop clears it.
@@ -255,14 +408,14 @@ function api(url, res) {
   const id = url.searchParams.get('id');
   const t = Math.max(0, Number(url.searchParams.get('t')) || 0);
   const p = id && program(id);
-  if (!p || (!['live', 'radio', 'weather'].includes(p.k) && !p.f && !p.abs && !p.ia)) return res.writeHead(404).end('no such program');
+  if (!p || (!['live', 'radio', 'weather'].includes(p.k) && !p.f && !p.lib && !p.abs && !p.ia && !p.list)) return res.writeHead(404).end('no such program');
 
   switch (url.pathname) {
     case '/api/play':
-      if (p.k === 'live' && p.u.startsWith('pluto:')) {
+      if (p.k === 'live') {
         return liveUrl(p)
           .then((u) => run('play', playArgs({ ...p, u }, t), res, 'video/mp4'))
-          .catch((err) => { console.error(`[pluto] ${err.message}`); if (!res.headersSent) res.writeHead(502).end(); });
+          .catch((err) => { console.error(`[live] ${err.message}`); if (!res.headersSent) res.writeHead(502).end(); });
       }
       return run('play', playArgs(p, t), res, 'video/mp4', p.buf);
     case '/api/nowplaying':
@@ -293,8 +446,11 @@ function api(url, res) {
       // a window of a text subtitle track as WebVTT, timed from t
       if (p.sub?.k !== 'text') return res.writeHead(404).end();
       const d = Math.min(1800, Number(url.searchParams.get('d')) || 600);
-      const proc = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', String(t), '-i', mediaFile(p),
+      // one at a time: each reads minutes of the file, and a pile of them starves the picture
+      if (active.subs) active.subs.kill('SIGKILL');
+      const proc = active.subs = spawn('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-nostdin', '-ss', String(t), '-i', mediaFile(p),
         '-t', String(d), '-map', `0:${p.sub.i}`, '-c:s', 'webvtt', '-f', 'webvtt', 'pipe:1']);
+      proc.on('close', () => { if (active.subs === proc) active.subs = null; });
       res.writeHead(200, { 'Content-Type': TYPES['.vtt'], 'Cache-Control': 'no-store' });
       proc.stdout.pipe(res);
       res.on('close', () => proc.kill('SIGKILL'));
@@ -346,8 +502,13 @@ function serveStatic(pathname, req, res) {
   if (!file.startsWith(root)) return res.writeHead(403).end();
   if (fs.existsSync(file) && fs.statSync(file).isDirectory()) file = path.join(file, 'index.html');
   if (!fs.existsSync(file) || path.basename(file).startsWith('._')) return res.writeHead(404).end('not found');
-  const { size } = fs.statSync(file);
-  const headers = { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache' };
+  const { size, mtime } = fs.statSync(file);
+  // Last-Modified lets the browser keep what hasn't changed (no-cache means ask, not refetch),
+  // and the box notice a rebuilt lineup (app.js checks it)
+  const stamp = new Date(Math.floor(mtime.getTime() / 1000) * 1000);
+  if (req.headers['if-modified-since'] && new Date(req.headers['if-modified-since']) >= stamp) return res.writeHead(304).end();
+  const headers = { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Accept-Ranges': 'bytes', 'Cache-Control': 'no-cache',
+    'Last-Modified': stamp.toUTCString() };
   const range = /bytes=(\d*)-(\d*)/.exec(req.headers.range || '');
   if (range) {
     const start = range[1] ? Number(range[1]) : 0;
@@ -368,6 +529,7 @@ http.createServer((req, res) => {
     if (url.pathname === '/api/epg') return epgApi(res);
     if (url.pathname === '/api/live' || url.pathname === '/api/live/stop') return liveApi(req, url, res);
     if (url.pathname.startsWith('/api/')) return api(url, res);
+    if (url.pathname.startsWith('/ia/')) return ia.serve(req, res, url.pathname.slice(4).split('/').map(decodeURIComponent).join('/'));
     serveStatic(url.pathname, req, res);
   } catch (err) {
     console.error(err.message);

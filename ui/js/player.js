@@ -38,8 +38,20 @@ export class Player {
     this.stillBusy = false;
     this.lastStill = 0;
     this.retryAt = 0;
+    this.fails = 0;       // dead opens in a row (a live buffer the server has dropped 404s)
+    this.movedAt = 0;     // when the picture last advanced, for stalled()
 
+    // stalled() goes by the picture: a live stream can carry on with sound alone, its
+    // picture frozen, and the clock keeps running. Radio has no picture, and a hidden tab
+    // may not draw, so those go by the clock.
+    let shown = -1;
+    video.addEventListener('timeupdate', () => {
+      const n = video.getVideoPlaybackQuality?.().totalVideoFrames;
+      if (n == null || document.hidden || !video.videoWidth || n !== shown) this.movedAt = performance.now();
+      shown = n;
+    });
     video.addEventListener('playing', () => {
+      this.fails = 0;
       this.stillEl.classList.remove('on');
       this.standby(false);
       this.unfreeze();
@@ -59,6 +71,7 @@ export class Player {
     this.loading(true, 'Please wait');
     this.retryAt = 0;
     this.done = false;
+    this.movedAt = performance.now(); // a slow first frame counts from here
     this.id = id;
     this.key = key;
     this.t0 = Math.max(0, t);
@@ -89,6 +102,12 @@ export class Player {
   is(key) { return this.key === key; }
   get time() { return this.t0 + this.video.currentTime; }
   get playing() { return !!this.id && !this.video.paused && this.video.readyState >= 3; }
+  // meant to be playing, but the picture hasn't moved in ms (the stream went quiet)
+  stalled(ms) {
+    // before the first frame (a 4K file seeking far in can take a while) it gets 30 s
+    const wait = this.video.readyState < 2 ? Math.max(ms, 30000) : ms;
+    return !!this.id && !this.done && !this.video.paused && performance.now() - this.movedAt > wait;
+  }
   pause() { if (!this.video.paused) this.video.pause(); }
   resume() { if (this.id && this.video.paused) this.video.play().catch(() => {}); }
 
@@ -114,6 +133,7 @@ export class Player {
     if (!this.frozen) this.standby(true);
     this.loading(true, 'Reconnecting', 0);
     this.key = null;
+    this.fails++;
     this.retryAt = performance.now() + 3000;
   }
 
@@ -160,7 +180,14 @@ export class Player {
   async loadWindow(id, from) {
     const span = 600;
     this.subWindow = { id, end: from + span };
-    const text = await (await fetch(`api/subs?id=${encodeURIComponent(id)}&t=${from.toFixed(1)}&d=${span}`)).text();
+    // one subtitle read at a time: a new stream cancels the last one's (each reads minutes of
+    // the file, and piled up they starve the picture)
+    this.subAbort?.abort();
+    const ctl = this.subAbort = new AbortController();
+    let text;
+    try {
+      text = await (await fetch(`api/subs?id=${encodeURIComponent(id)}&t=${from.toFixed(1)}&d=${span}`, { signal: ctl.signal })).text();
+    } catch { return; }
     if (this.id !== id) return;
     this.cues = [...this.cues.filter((c) => c.end > this.time - 30), ...parseVtt(text, from)];
   }

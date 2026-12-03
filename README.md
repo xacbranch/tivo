@@ -40,8 +40,9 @@ The sample lineup is set in Albuquerque and northern New Mexico (Mountain time).
 | 7 | KOAT Action 7 News | live (Albuquerque ABC newscasts; the guide follows KOAT's newscast times) |
 | 8 | Dirty's Golf Weather | weather: how Albuquerque's city golf courses are playing, with flyovers of every hole |
 | 9 | The Golf Channel | archive.org: Golf Channel shows taped 2001–2005, instruction tapes and golf comedies |
-| 296 | Cartoon Network | archive.org: off-air tapes 1998–2003, Toonami at 5, [adult swim] at 11 |
-| 299 | Nickelodeon | archive.org: off-air tapes 1998–2003, SNICK on Saturday, TEENick on Sunday |
+| 203–630 | HBO, Cinemax, TCM, AMC, Sci Fi, Comedy Central, Lifetime, Bravo, IFC, Sundance, the Encores, Anime Network, Funimation and 40 more | the Plex library: 62 channels curated film by film in `LIBRARY_CHANNELS`, on DirecTV's 2005 numbers, with 2000s commercials between programs; built only when the library share is mounted |
+| 296 | Cartoon Network | archive.org off-air tapes 1998–2003 around the library's Cartoon Cartoons, Dragon Ball, Sailor Moon and Naruto; Toonami at 5, [adult swim] at 11 |
+| 299 | Nickelodeon | archive.org: off-air tapes 1998–2003, SNICK on Saturday, TEENick on Sunday, Nick at Nite after 8 |
 | 354 | G4 | archive.org: Attack of the Show! live at 5, X-Play at 6, on G4's real 2008 grid |
 | 362 | The Weather Channel | weather: WeatherStar 4000-style local forecast, Trammell Starks' music |
 | 380 | CBS 2 New York | live (WCBS news, via Pluto TV; DirecTV's "CBS East" number) |
@@ -92,6 +93,9 @@ The page picks up a new lineup when it reloads; the server picks it up on its ow
 | `HOST` | `127.0.0.1` | this computer only; `0.0.0.0` to watch from another device (a Pi) |
 | `MEDIA_ROOT` | `./media` | your own videos (`folder()` channels) and the DVR's recordings |
 | `REQUIRE_MOUNTED` | off | set to `1` if `MEDIA_ROOT` is a network share, so nothing is written when it's unmounted |
+| `LIBRARY_ROOT` | `/Volumes/PlexMediaServer` | a Plex library's files, for the `LIBRARY_CHANNELS` (see [A Plex library](#a-plex-library)) |
+| `LIBRARY_SHARE` | unset | the library share's address (`smb://user@host/share`); on a Mac the server remounts it when it drops, with the login saved in the keychain |
+| `IA_CACHE_MB` | `500` | disk kept for archive.org files' indexes (`tools/.cache/ia`), so an item opens in a second instead of six |
 | `ENCODER` | `libx264` | `h264_videotoolbox` on a Mac, `h264_v4l2m2m` on a Pi |
 
 ---
@@ -113,7 +117,8 @@ The page picks up a new lineup when it reloads; the server picks it up on its ow
 
 - **The schedule is computed, not stored.** `ui/js/schedule.js` lays every channel out from a fixed epoch (Sunday, January 4 2026, 6 am) with seeded shuffles, so any screen computes the same guide and a channel is always mid-program. Programs start on the hour or half hour; the rest of the slot is the break (an "up next" card in this lineup, which has no commercial pools of its own; the tapes carry their original commercials).
 - **Every program is a stream from a given second.** Tuning, rewinding and jumping all mean "open program X at second N". `server.js` runs ffmpeg with a short burst, then about 1.5× real time, so nothing races ahead.
-- **archive.org is streamed, never saved.** The server reads `https://archive.org/download/<item>/<file>` with HTTP range requests, so joining mid-episode takes a second or two.
+- **archive.org is streamed, never saved.** ffmpeg reads each file through the server (`ia.js`, at `/ia/<item>/<file>`), which resolves archive.org's redirect to the storage server once an hour and keeps a copy of the file's *index* (the MP4 header, a few MB) on disk, so joining mid-episode or grabbing a still takes about a second instead of six. The video itself is never stored.
+- **Live streams play one rendition.** Handed a whole master playlist, ffmpeg probes every rendition before it starts (6–9 seconds). The server picks the one nearest 480 lines and hands ffmpeg that, so a live channel starts in about a second.
 - **Off-air tapes** are listed in the guide in half-hour parts, but play as one continuous stream, so the picture never cuts between parts.
 - **Between streams and on failures** the last picture holds, dimmed, like a cable box's freeze frame, with a TiVo "Please wait…" box if it takes a moment and "Reconnecting…" if a stream drops.
 
@@ -123,9 +128,11 @@ The page picks up a new lineup when it reloads; the server picks it up on its ow
 | `pluto.js` | Pluto TV sessions (Pluto's fixed links only play a "not available" slate), stream links and listings |
 | `weather.js` | the National Weather Service: observations, forecasts, alerts, radar; cached |
 | `golf.js` | how golf courses are playing, from live NWS data |
-| `dvr.js`, `livebuffer.js` | the two-tuner DVR and the live-TV rewind buffer |
+| `dvr.js`, `livebuffer.js` | the two-tuner DVR and the live-TV rewind buffer (half an hour of four-second pieces) |
+| `ia.js` | archive.org files on their way to ffmpeg: the redirect resolved once, the index kept |
 | `tools/channels.py` | **the lineup**: every channel, pool and daypart |
 | `tools/build_lineup.py` | builds `ui/data/lineup.json` and `LINEUP.md` from it |
+| `tools/plex.py` | reads a Plex library (a copy of its database) for the `LIBRARY_CHANNELS`: films, shows, audio tracks, subtitles, commercials |
 | `tools/golf_data.py` | golf courses: OpenGolfAPI scorecards, OpenStreetMap hole lines and maps, USGS elevations |
 | `ui/js/schedule.js` | the scheduler |
 | `ui/js/live.js`, `guide.js`, `screens.js`, `menu.js` | live TV, the guide, TiVo Central and the menus |
@@ -211,7 +218,20 @@ dict(num='500', call='MINE', name='My Channel', tagline='Home movies.', ads=None
      pools={'all': folder('Home Movies', show='Home Movies')}, dayparts=[dp('06:00', 'all')]),
 ```
 
-`folder(path)` airs every video under `MEDIA_ROOT/path` (default `./media/path`), in name order, as episodes of one show. Runtimes are read once with ffprobe and cached. If you have a Plex or Jellyfin library, a coding assistant can extend `tools/build_lineup.py` to read it (Plex keeps titles, episodes and file paths in an SQLite database; read a *copy* of it, never the live file).
+`folder(path)` airs every video under `MEDIA_ROOT/path` (default `./media/path`), in name order, as episodes of one show. Runtimes are read once with ffprobe and cached.
+
+### A Plex library
+
+```python
+dict(num='501', call='PRIME', name='Prime Cinema', tagline='The big ones.', pools={
+    'prime': movies('Heat (1995)', 'The Big Lebowski (1998)', 'Parasite (2019)'),
+    'premiere': rule(lambda m: (m['year'] or 0) >= 2019),
+}, dayparts=[dp('06:00', 'prime'), dp('20:00', 'premiere'), dp('22:00', 'prime')]),
+```
+
+Channels in `LIBRARY_CHANNELS` draw on a Plex library: `movies()` names films as "Title (Year)" (a shuffled deck, or `order='sequential'` for a run), `rule()` takes every film that fits (`genre('Horror')`, `years(1980, 1989)`, `made_in('Italy')`, `by_director('David Lynch')`), and `show()` airs a series in order (`seasons=[1, 2]`, or `episodes=[(2, 6)]` for just the holiday episodes). `NETWORKS` turns each one into the 2000s network it most resembles, on DirecTV's number, with a commercial pool from the share's `Commercials` folder (`AD_SOURCES`) between programs; made-up channels get the general pool.
+
+The build reads a *copy* of Plex's database (never the live file) from the mounted share: `LIBRARY_ROOT` (default `/Volumes/PlexMediaServer`), `PLEX_DB` (default: Plex's own folder on the share) and `PLEX_PATH_PREFIX` (how Plex itself spells the share's root, e.g. `/volume1/PlexMediaServer/` on a NAS). It picks the English audio track, English subtitles for foreign-language films (text ones from Plex's database go to `ui/data/subs/`; picture ones are burned in), leaves out files that are missing or half-downloaded, and reads shows filed on the share that Plex hasn't scanned yet. Without the share the build leaves the library channels out and says so; `--no-library` does the same on purpose. The server plays the files from `LIBRARY_ROOT`, and with `LIBRARY_SHARE` set remounts the share when it drops.
 
 ### Radio
 
@@ -348,9 +368,9 @@ Live channels really record, on two tuners like a Series 3:
 - **Record later:** in the guide, Record on a future listing schedules it (red dot). The program screen offers the same, plus a Season Pass on channels with real listings (Pluto's).
 - **Now Playing** lists recordings, newest first. You can watch one while it's still recording.
 - **Where:** recordings go to `MEDIA_ROOT/Recordings/<Channel>/<Show - Episode> (date time).mp4`, about 0.6 GB an hour. Recordings in progress go to `Recordings/.inprogress`. The server records on its own clock, so the TV can be off.
-- **The live buffer:** like a real TiVo, live TV records from the moment you tune in. Pause, rewind and replay reach back to then, fast forward catches up, and Advance jumps to live. One buffer at a time; changing channels clears it.
+- **The live buffer:** like a real TiVo, live TV records from the moment you tune in. Pause, rewind and replay reach back to then, up to half an hour (the real box's limit), fast forward catches up, and Advance jumps to live. The recording is a playlist of short pieces in `Recordings/.inprogress`, so a rewind is as quick as a channel change; pieces older than the half hour are deleted as it goes. One buffer at a time; changing channels clears it.
 
-The archive.org channels don't record: they're always "recorded" already, so you can rewind to the start of whatever is on.
+The archive.org and library channels don't record: they're always "recorded" already, so you can rewind to the start of whatever is on.
 
 ---
 
@@ -392,7 +412,7 @@ Work in `tools/channels.py`, then run `npm run build` after each change and fix 
    - **Build the schedule:** off-air tapes go in `TAPES` and `tapes()` pools; a show's whole run goes in `archive()`; one-offs go in `archive_list()`. Then give the channel the network's real schedule (Wayback Machine program grids), shifted to their time zone where the network had one feed.
 4. **Golf weather (`GOLF_WEATHER`)**, if they golf: find their city's public courses with the OpenGolfAPI search and OpenStreetMap ids (see above). Run `python3 tools/golf_data.py` and check how many holes are mapped. Rebrand `name` and `logo`.
 5. **Logos:** fetch each network's logo from the years they chose (Logopedia's API, as above), save to `ui/assets/logos/`, and check it looks right on the light chip in the guide.
-6. **Their own videos (optional):** `folder()` channels under `MEDIA_ROOT`. For a Plex library, add a Plex reader to the builder: open a copy of the database, `metadata_items` (titles, `metadata_type` 1 = movie, 2/3/4 = show/season/episode) joined to `media_items` and `media_parts` (file paths).
+6. **Their own videos (optional):** `folder()` channels under `MEDIA_ROOT`. For a Plex library, mount its share, set `LIBRARY_ROOT` (and `PLEX_PATH_PREFIX` if Plex runs on a NAS) and put channels in `LIBRARY_CHANNELS` (`tools/plex.py` reads the library; see [A Plex library](#a-plex-library)). Films are named "Title (Year)" exactly as Plex has them; the build stops on one it can't find, so fix the name or the match in Plex.
 
 ### 4. Verify like a viewer
 
@@ -426,6 +446,11 @@ Work in `tools/channels.py`, then run `npm run build` after each change and fix 
   - The composite connector reports "unknown", so force it on.
   - Bluetooth may start soft-blocked: `/usr/sbin/rfkill unblock bluetooth`.
 - **One TV, one stream:** the server runs one playback stream at a time (the latest request wins), like a single tuner feeding the screen. Two browsers on the same server will fight over it.
+- **ffmpeg and speed:**
+  - Handed an HLS master playlist, ffmpeg probes every rendition before it will start (6–9 s on PBS's four or Pluto's five); one rendition starts in about a second. The server picks one (`oneRendition` in `server.js`).
+  - A growing MPEG-TS file can't be seeked while it's followed: ffmpeg bisects by reading near the end, and `-follow 1` turns each of those reads into a wait for the next piece (4–15 s a rewind). The live buffer is an HLS playlist of pieces instead.
+  - Every archive.org open paid for a redirect and a re-read of the MP4 index (1–5 MB at 1–3 MB/s). `ia.js` keeps the index and the resolved address.
+  - `-reconnect` and the other http options make ffmpeg refuse a local file ("Option reconnect not found"); only add them for `http` inputs.
 
 ---
 

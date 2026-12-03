@@ -16,7 +16,12 @@ const stage = document.getElementById('stage');
 const screensEl = document.getElementById('screens');
 
 // ── fit the stage: uniform 4:3 on a monitor, or stretch to fill (?fit=fill)
-//    for the Pi's 720x480 composite framebuffer, which the CRT shows as 4:3
+//    for the Pi's 720x480 composite framebuffer, which the CRT shows as 4:3.
+//    ?safe=0.9 (or safe=0.92,0.9 for width,height) pulls the box's own screens in
+//    from a CRT's overscan; the programs themselves stay full-frame, as on a real set.
+const [safeX, safeY = safeX] = (params.get('safe') || '1').split(',').map(Number);
+stage.style.setProperty('--safe-x', safeX || 1);
+stage.style.setProperty('--safe-y', safeY || 1);
 function fit() {
   let sx = innerWidth / 640, sy = innerHeight / 480;
   if (params.get('fit') !== 'fill') sx = sy = Math.min(sx, sy);
@@ -133,6 +138,9 @@ addEventListener('keydown', (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey) return;
   if (e.key === '?') { toggleHelp(); return; }
   if (e.key === 'c') { viewport.classList.toggle('crt'); return; }
+  // remote receivers send browser keys (Home, Back, Search...); none of them may take the
+  // kiosk off the box, mapped or not
+  if (/^(Browser|Launch)/.test(e.key)) e.preventDefault();
   const action = KEYMAP[e.key] ?? KEYMAP[e.key.toLowerCase()];
   if (!action) return;
   e.preventDefault();
@@ -163,6 +171,27 @@ onDVRChange(() => {
 setInterval(refreshDVR, 20e3);
 refreshGuides();
 setInterval(refreshGuides, 20 * 60e3);
+// A rebuilt lineup (new shows, new program ids) only takes effect on a fresh page: check for one
+// every few minutes and reload while nobody is in the menus, the way a TiVo took its guide
+// update overnight. Watching live TV, it's back on the same channel in a few seconds.
+const lineupStamp = () => fetch('data/lineup.json', { method: 'HEAD', cache: 'no-store' })
+  .then((r) => r.headers.get('Last-Modified')).catch(() => null);
+let lineupWas = await lineupStamp();
+setInterval(async () => {
+  const now = await lineupStamp();
+  if (!now || !lineupWas) { lineupWas ||= now; return; }
+  if (now !== lineupWas && !app.top && !app.live.guide.on) location.reload();
+}, 5 * 60e3);
+// The schedule is worked out a week ahead when the page loads (data.js), so the box also
+// takes a fresh page every night, the way a TiVo took its guide data: in the 4 am hour,
+// once it's been up most of a day, with nobody in the menus or watching a recording. If
+// that never comes, it goes anyway with a day of the week left.
+const loadedAt = Date.now();
+setInterval(() => {
+  const up = Date.now() - loadedAt;
+  const idle = !app.top && !app.live.guide.on;
+  if (idle && ((up > 20 * 3600e3 && new Date().getHours() === 4 && !app.live.rec) || up > 6 * 24 * 3600e3)) location.reload();
+}, 5 * 60e3);
 app.live = new LiveTV(app);
 app.tv = new TVSet(app, document.getElementById('stage'));
 app.video.muted = !params.has('kiosk'); // browsers need a keypress before sound; the Pi kiosk is launched to allow it

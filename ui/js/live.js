@@ -18,20 +18,27 @@ const RATES = { play: 1, pause: 0, slow: 0.25, ff1: 3, ff2: 20, ff3: 60, rew1: -
 const OVERSHOOT = { ff2: -5e3, ff3: -14e3, rew2: 8e3, rew3: 45e3 };
 const BANNER_MS = { mini: 4000, full: 10000 };
 const TRICK_MS = 3500;
+// a live channel's buffer reaches back half an hour, like a TiVo's (livebuffer.js keeps the same)
+const BUFFER_MS = 30 * MIN;
 
 // Live or recording timeline. Live times are wall-clock ms; recordings are offsets.
-// Everything is recorded, so a live buffer reaches back to the start of the
-// program that was on when you tuned in.
+// Everything is recorded, so a scheduled channel reaches back to the start of the
+// program that was on when you tuned in. A live channel's buffer holds the last `keep`
+// ms (half an hour): older drops off the back, and a pause that gets there plays on.
 class Timeline {
   live(start) {
     const now = Date.now();
-    Object.assign(this, { isLive: true, start: Math.min(start, now), end: now, pos: now });
+    Object.assign(this, { isLive: true, start: Math.min(start, now), end: now, pos: now, keep: 0 });
   }
   recording(durMs, pos = 0) {
     Object.assign(this, { isLive: false, start: 0, end: durMs, pos });
   }
   advance(dt, rate) {
-    if (this.isLive) this.end = Date.now();
+    if (this.isLive) {
+      this.end = Date.now();
+      if (this.keep) this.start = Math.max(this.start, this.end - this.keep);
+      if (this.pos < this.start) { this.pos = this.start; return 'start'; }
+    }
     if (rate === 0) return null;
     this.pos += dt * rate;
     if (this.pos >= this.end) { this.pos = this.end; return 'end'; }
@@ -225,11 +232,13 @@ export class LiveTV {
     }
     this.hadBuffer = true;
     const id = airingAt(ch, Date.now()).key;
-    fetch(`api/live?id=${encodeURIComponent(id)}`).then((r) => r.json()).then((j) => {
+    // if the server can't get the buffer going (a stream that won't open), give up after a while and play the stream straight
+    fetch(`api/live?id=${encodeURIComponent(id)}`, { signal: AbortSignal.timeout(20000) }).then((r) => r.json()).then((j) => {
       if (token !== this.bufToken) return;
       if (!j.buf) { this.liveBuf = { direct: true }; return; } // no buffer: play the stream straight
       this.liveBuf = { id: `buf:${j.buf}`, start: j.start };
-      this.tl.start = j.start; // rewind reaches back to here
+      this.tl.start = j.start; // rewind reaches back to here...
+      this.tl.keep = BUFFER_MS; // ...for half an hour at most
       this.forceOpen = true;
     }).catch(() => { if (token === this.bufToken) this.liveBuf = { direct: true }; });
   }
@@ -459,7 +468,17 @@ export class LiveTV {
       return;
     }
     if (s === 'play' || s === 'slow') {
-      // a stream that ran out before its slot ends holds on black instead of reopening
+      const buffer = !!this.liveBuf && !this.liveBuf.direct && want.id === this.liveBuf.id;
+      // A live stream that ran dry, or any stream gone quiet for a while (a source hiccup,
+      // a slow archive.org server), reopens where we are now, as changing channel and back
+      // would. A buffer the server dropped (its recording died) is started over.
+      if (buffer && this.player.fails >= 2) { this.player.fails = 0; this.updateBuffer(); return; }
+      if (this.player.is(want.key) && ((want.live || buffer) && this.player.done || this.player.stalled(12000))) {
+        this.player.done = false;
+        if (buffer) { this.updateBuffer(); return; }
+        this.forceOpen = true;
+      }
+      // a file that ran out before its slot ends holds on black instead of reopening
       if (this.player.is(want.key) && this.player.done && !this.forceOpen) return;
       if (this.forceOpen || !this.player.is(want.key)) {
         if (!this.player.canOpen()) return;

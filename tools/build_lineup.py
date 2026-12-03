@@ -3,8 +3,10 @@
 
 Looks up every archive.org series, tape and video the channels use (their files and
 runtimes, cached in tools/.archive.json so a rebuild only asks about new ones), the golf
-courses for the golf weather (tools/golf_data.py), and any folders of your own videos, then
-writes:
+courses for the golf weather (tools/golf_data.py), any folders of your own videos, and,
+when its share is mounted, the Plex library (tools/plex.py: the films and shows the
+LIBRARY_CHANNELS name, their audio tracks and subtitles, and the commercials between
+programs), then writes:
 
   ui/data/lineup.json   channels + program metadata for the box's scheduler
   LINEUP.md             the human-readable channel guide
@@ -28,8 +30,10 @@ from concurrent.futures import ThreadPoolExecutor
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
 sys.path.insert(0, HERE)
-from channels import CHANNELS, GOLF_WEATHER, IPTV, RADIO, TAPES, WEATHER  # noqa: E402
+from channels import (AD_SOURCES, CHANNELS, ENGLISH_LANGUAGE, GOLF_WEATHER, IPTV, LIBRARY_CHANNELS, MADE_UP,  # noqa: E402
+                      MADE_UP_ADS, NETWORKS, PENDING, RADIO, TAPES, WEATHER)
 from golf_data import courses as golf_courses  # noqa: E402
+import plex  # noqa: E402
 
 MEDIA_ROOT = os.environ.get('MEDIA_ROOT') or os.path.join(ROOT, 'media')
 ARCHIVE_CACHE = os.path.join(HERE, '.archive.json')  # archive.org items: files, runtimes, descriptions
@@ -37,6 +41,7 @@ FOLDER_CACHE = os.path.join(HERE, '.folders.json')   # runtimes of your own vide
 LOGOS = os.path.join(ROOT, 'ui', 'assets', 'logos')
 VIDEO_EXT = ('.mp4', '.m4v', '.mkv', '.mpg', '.mpeg', '.vob', '.wmv', '.avi', '.mov', '.ts', '.webm', '.flv')
 CHUNK = 30  # tapes are listed in half-hour parts
+LIBRARY_KINDS = ('movies', 'rule', 'show')
 
 
 def natural(s):
@@ -192,10 +197,33 @@ def folder_videos(rel):
     return out
 
 
+# ── real networks ─────────────────────────────────────────────────────────────
+
+def networked(channels):
+    """The library channels under their real-network names and DirecTV numbers (NETWORKS),
+    the made-up ones renumbered after them (MADE_UP); 'DROP' leaves a channel out."""
+    out = []
+    for ch in channels:
+        m = NETWORKS.get(ch['num'])
+        if m == 'DROP':
+            continue
+        ch = dict(ch)
+        if m:
+            ch['num'], ch['call'], ch['name'], ch['logo'], ch['ads'] = m
+        elif ch['num'] in MADE_UP:
+            ch['num'], ch['ads'] = MADE_UP[ch['num']], MADE_UP_ADS
+        out.append(ch)
+    return out
+
+
 # ── the lineup ────────────────────────────────────────────────────────────────
 
-def resolve(channels, archive):
-    errors, programs = [], {}
+def resolve(channels, archive, lib=None):
+    """Channels and programs for the scheduler. lib: the Plex library (plex.Library), or None
+    when its share isn't there: its pools are then empty, and the rest of a channel stands in.
+    Returns (channels, programs, sources, errors, waiting); sources: program id -> (Plex media
+    item, movie) for the library's programs; waiting: channels left out for want of programs."""
+    errors, programs, sources, waiting = [], {}, {}, []
     listed = {}
 
     def archive_eps(collection):
@@ -221,19 +249,78 @@ def resolve(channels, archive):
                 items.append(pid)
         return items
 
+    def add_movie(m):
+        programs[m['id']] = dict(k='m', t=m['title'], y=m['year'], g=m['genres'][:3], r=m['rating'], d=m['mins'],
+                                 s=m['summary'][:420], dir=m['directors'][:2], cast=m['cast'], lib=plex.relpath(m['file']))
+        sources[m['id']] = (m['mi'], m)
+        return m['id']
+
     out_channels = []
     for ch in channels:
-        pools = {}
+        pools, emptied = {}, set()
         for key, pool in ch['pools'].items():
             kind = pool['kind']
-            if kind == 'rotate':
+            if kind in LIBRARY_KINDS and not lib:
+                emptied.add(key)  # no library: what else the channel has stands in
+                continue
+            if kind in ('movies', 'rule'):
+                if kind == 'movies':
+                    found = []
+                    for t in pool['titles']:
+                        m = lib.movies.get(plex.norm(t))
+                        if not m:
+                            errors.append(f"{ch['call']}/{key}: no movie '{t}' in the library")
+                        elif m['missing']:
+                            continue  # moved since Plex's last scan (reported at the end)
+                        elif not m['mins']:
+                            errors.append(f"{ch['call']}/{key}: '{t}' has no runtime")
+                        else:
+                            found.append(m)
+                else:
+                    found = sorted((m for m in lib.movies.values() if m['mins'] and not m['missing'] and pool['fn'](m)),
+                                   key=lambda m: (m['year'] or 0, m['title']))
+                if not found:
+                    if kind == 'movies' and any(lib.movies.get(plex.norm(t), {}).get('missing') for t in pool['titles']):
+                        emptied.add(key)  # its films have moved since Plex's last scan: something else stands in
+                        continue
+                    errors.append(f"{ch['call']}/{key}: empty pool")
+                pools[key] = dict(order=pool['order'], items=list(dict.fromkeys(add_movie(m) for m in found)))
+            elif kind == 'show':
+                s = lib.shows.get(plex.norm(pool['show']))
+                if pool.get('folder'):
+                    s = plex.show_in_folder(lib.shows, pool['folder'], pool['show']) or s
+                if not s:
+                    if plex.unscanned(pool['show']):
+                        emptied.add(key)  # filed on the share, but Plex hasn't scanned it yet: something else stands in
+                        lib.unscanned.add(pool['show'])
+                        continue
+                    errors.append(f"{ch['call']}/{key}: no show '{pool['show']}' in the library")
+                    continue
+                seasons, only = pool['seasons'], pool.get('episodes')
+                eps = [e for e in s['episodes'] if e['mins'] and not e['missing']
+                       and ((e['season'], e['episode']) in only if only
+                            else e['season'] in seasons if seasons else e['season'] >= 1)]
+                if only and len(eps) < len(only):
+                    errors.append(f"{ch['call']}/{key}: only {len(eps)} of {len(only)} episodes of '{pool['show']}' found")
+                for e in eps:
+                    programs[e['id']] = dict(k='e', sh=s['title'], shy=s['year'], se=e['season'], ep=e['episode'],
+                                             t=e['title'], g=s['genres'][:3], r=s['rating'], d=e['mins'],
+                                             s=e['summary'][:420], lib=plex.relpath(e['file']))
+                    if len(e.get('parts') or []) > 1:
+                        programs[e['id']]['parts'] = e['parts']
+                    sources[e['id']] = (e['mi'], None)
+                pools[key] = dict(order='sequential', items=[e['id'] for e in eps])
+            elif kind == 'rotate':
                 pools[key] = dict(rotate=pool['pools'])
             elif kind == 'daily':
                 pools[key] = dict(daily=pool['pools'])
             elif kind == 'again':
                 pools[key] = dict(again=pool['pool'])
             elif kind == 'tapes':
-                items = [pid for t in pool['tapes'] for pid in tape_programs(t, *TAPES[t])]
+                for t in pool['tapes']:
+                    if t not in TAPES:
+                        print(f"  {ch['call']}/{key}: no tape '{t}' in TAPES; skipping", file=sys.stderr)
+                items = [pid for t in pool['tapes'] if t in TAPES for pid in tape_programs(t, *TAPES[t])]
                 if items:
                     pools[key] = dict(order='sequential', items=items)
             elif kind == 'archive_tapes':
@@ -287,16 +374,34 @@ def resolve(channels, archive):
             fb, seen = pool.get('fallback'), {key}
             while key not in pools and fb and fb not in seen:
                 if fb in pools:
-                    pools[key] = dict(rotate=[fb])
+                    pools[key] = dict(rotate=[fb], **({'ads': pool['ads']} if pool.get('ads') else {}))
                 seen.add(fb)
                 fb = ch['pools'][fb].get('fallback')
-        for p in pools.values():
+        # A block whose films have all moved (until Plex rescans), or that needs the library
+        # when it's away: rotations and daily cycles skip it, and where the schedule names it
+        # outright, plain programs from the channel stand in. Never a rotation, which could
+        # cycle back to the empty block.
+        stand_in = None
+        if emptied:
+            named = {d['pool'] for d in ch['dayparts']} | {d['pool'] for se in ch.get('seasons', []) for d in se['dayparts']}
+            leaves = [k for k, p in pools.items() if 'items' in p]
+            stand_in = ch['dayparts'][0]['pool'] if ch['dayparts'][0]['pool'] in leaves else (leaves or [None])[0]
+            for key in emptied & named:
+                if stand_in:
+                    pools[key] = dict(rotate=[stand_in])
+        for key, p in pools.items():
             for k in ('rotate', 'daily'):
                 if k in p:
-                    p[k] = [x for x in p[k] if x in pools]
+                    p[k] = [x for x in p[k] if x in pools and x not in emptied]
+                    # a rotation of nothing but waiting blocks gets the stand-in too
+                    if not p[k] and emptied and stand_in:
+                        p[k] = [stand_in]
         missing = sorted({d['pool'] for d in ch['dayparts']} - set(pools))
         if missing:
-            errors.append(f"{ch['num']} {ch['name']}: nothing to air for {', '.join(missing)}")
+            if emptied:
+                waiting.append(f"{ch['num']} {ch['name']}")
+            else:
+                errors.append(f"{ch['num']} {ch['name']}: nothing to air for {', '.join(missing)}")
             continue
         logo = ch.get('logo') or (f"{ch['call']}.png" if os.path.exists(os.path.join(LOGOS, f"{ch['call']}.png")) else None)
         out_channels.append(dict(num=ch['num'], call=ch['call'], name=ch['name'], tagline=ch['tagline'],
@@ -340,7 +445,7 @@ def resolve(channels, archive):
                              logo=g['logo'], pools={'live': dict(order='sequential', items=[pid])},
                              dayparts=[dict(at='06:00', pool='live')], seasons=[]))
     out_channels.sort(key=lambda c: float(c['num']))
-    return out_channels, programs, errors
+    return out_channels, programs, sources, errors, waiting
 
 
 def check_iptv():
@@ -388,7 +493,9 @@ DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
 def describe_pool(ch, key, programs):
     p = ch['pools'][key]
     if 'rotate' in p:
-        return ' / '.join(describe_pool(ch, k, programs) for k in p['rotate']) + (' (alternating)' if len(p['rotate']) > 1 else '')
+        if len(p['rotate']) == 1:
+            return describe_pool(ch, p['rotate'][0], programs) + (' (standing in)' if p['rotate'][0] != key else '')
+        return ' / '.join(describe_pool(ch, k, programs) for k in p['rotate']) + ' (alternating)'
     if 'daily' in p:
         return f"a different pool every day ({len(p['daily'])}-day cycle)"
     if 'again' in p:
@@ -399,43 +506,129 @@ def describe_pool(ch, key, programs):
         tapes = list(dict.fromkeys(programs[i]['src'] for i in p['items']))
         hours = sum(programs[i]['d'] for i in p['items']) / 60
         return f"off-air recordings: {', '.join(dict.fromkeys(programs[t]['t'] for t in tapes))} ({len(tapes)} files, {hours:.0f} h)"
+    if first['k'] == 'm':
+        if p['order'] == 'sequential':
+            return 'the ' + ' → '.join(programs[i]['t'] for i in p['items'][:2]) + (' …' if len(p['items']) > 2 else '') + ' run, in order'
+        label = 'Movies' if key == 'films' else key.replace('_', ' ').title()
+        return f"{label}: {len(p['items'])} films, shuffled"
     shows = list(dict.fromkeys(programs[i]['sh'] for i in p['items']))
     if len(shows) > 1:
         return f"{len(p['items'])} videos ({p['order']})"
     return f"{shows[0]} ({'in order' if p['order'] == 'sequential' else 'repeats, shuffled'})"
 
 
-def write_markdown(channels, programs, path):
+def schedule_lines(ch, dayparts, programs):
+    lines = []
+    for d in dayparts:
+        days = f" ({', '.join(DAYS[i] for i in d['days'])} only)" if d.get('days') is not None else ''
+        lines.append(f"| {clock(d['at'])}{days} | {describe_pool(ch, d['pool'], programs)} |")
+    return lines
+
+
+ADS_LABEL = {'general': 'commercials', 'kids': "kids' commercials", 'nickatnite': 'Nick at Nite commercials',
+             'adultswim': '[adult swim] bumps', 'cn': "kids' commercials and Cartoon Network bumpers",
+             'christmas': 'holiday commercials', None: 'no commercials (an up-next card)'}
+
+
+def write_markdown(channels, programs, path, missing=(), ads=None, waiting=()):
     now = datetime.datetime.now().strftime('%B %-d, %Y')
-    out = ['# Channel Lineup', '', f'{len(channels)} channels. Generated {now} by `tools/build_lineup.py` from `tools/channels.py`.', '',
-           '| Ch | Call | Channel | Description |', '|---|---|---|---|']
-    out += [f"| {c['num']} | {c['call']} | **{c['name']}** | {c['tagline']} |" for c in channels]
+    total_m = sum(1 for p in programs.values() if p['k'] == 'm')
+    total_e = sum(1 for p in programs.values() if p['k'] == 'e')
+    scheduled = sum(1 for c in channels if not c.get('live'))
+    out = ['# Channel Lineup', '',
+           f"{len(channels)} channels: {scheduled} on a schedule ({total_m} films and {total_e} episodes on the air, from the Plex "
+           f"library and archive.org), {sum(1 for c in channels if c.get('live') and not c.get('radio') and not c.get('weather'))} live, "
+           f"{sum(1 for c in channels if c.get('radio'))} radio and {sum(1 for c in channels if c.get('weather'))} weather. "
+           f"Generated {now} by `tools/build_lineup.py` from `tools/channels.py`.", '',
+           'Every scheduled channel runs 24 hours on a fixed schedule. Tune in and the program is already under way, and because '
+           'everything is recorded you can rewind to the start of whatever is on. Programs start on the hour or half hour; '
+           'channels with commercials fill the gap after a program with whole spots, the rest show an "up next" card.', '',
+           '| Ch | Call | Channel | Description | Programs | Hours |', '|---|---|---|---|---|---|']
+    for ch in channels:
+        if ch.get('live'):
+            out.append(f"| {ch['num']} | {ch['call']} | **{ch['name']}** | {ch['tagline']} | live | 24/7 |")
+            continue
+        ids = list(dict.fromkeys(i for k in ch['pools'] for i in pool_items(ch, k)))
+        hours = sum(programs[i]['d'] for i in ids) / 60
+        out.append(f"| {ch['num']} | {ch['call']} | **{ch['name']}** | {ch['tagline']} | {len(ids)} | {hours:.0f} |")
     for ch in channels:
         if ch.get('live'):
             continue
-        out += ['', f"## {ch['num']} {ch['call']}: {ch['name']}", '', f"*{ch['tagline']}*", '', '| Starts | Programming |', '|---|---|']
-        for d in ch['dayparts']:
-            days = f" ({', '.join(DAYS[i] for i in d['days'])} only)" if d.get('days') is not None else ''
-            out.append(f"| {clock(d['at'])}{days} | {describe_pool(ch, d['pool'], programs)} |")
+        out += ['', f"## {ch['num']} {ch['call']}: {ch['name']}", '', f"*{ch['tagline']}*", '',
+                f"Between programs: {ADS_LABEL.get(ch.get('ads'), ch.get('ads'))}.", '', '| Starts | Programming |', '|---|---|']
+        out += schedule_lines(ch, ch['dayparts'], programs)
+        for s in ch['seasons']:
+            out += ['', f"**{s['name']}** ({s['from']} to {s['to']}):", '', '| Starts | Programming |', '|---|---|']
+            out += schedule_lines(ch, s['dayparts'], programs)
+        series = {}
+        for key, p in ch['pools'].items():
+            if 'items' not in p:
+                continue
+            first = programs[p['items'][0]]
+            if first['k'] in ('live', 'tc'):
+                continue
+            if first['k'] == 'e':
+                series.setdefault(first['sh'], set()).update(p['items'])
+            else:
+                titles = ', '.join(f"{programs[i]['t']} ({programs[i]['y']})" for i in p['items'])
+                out += ['', f"- **{key}** ({len(p['items'])}): {titles}"]
+        out += [f"\n- **{sh}**: {len(ids)} episodes" for sh, ids in series.items()]
+    if ads:
+        out += ['', '## Commercials', '', '| Pool | Spots | Minutes |', '|---|---|---|']
+        out += [f"| {ADS_LABEL.get(k, k)} | {len(v)} | {sum(programs[i]['d'] for i in v):.0f} |" for k, v in ads.items()]
+    if waiting:
+        out += ['', '## Off the air', '', 'These channels have nothing to air until the library share is mounted (or their files are back) and the lineup is rebuilt:', '']
+        out += [f'- {w}' for w in waiting]
+    if missing:
+        out += ['', '## Foreign films without English subtitles', '',
+                'These play with no subtitles. In Plex, open the film, choose Subtitles → Search, then re-run the build '
+                'and the subtitles Plex downloads are picked up automatically.', '']
+        out += [f"- {programs[i]['t']} ({programs[i]['y']})" for i in sorted(missing, key=lambda i: programs[i]['t'])]
+    if PENDING:
+        out += ['', '## Waiting on Plex', '',
+                'These are in `Downloads` but not in the Plex library yet. Move them into `Movies` and re-run the build to add them:', '']
+        out += [f"- {t} → {', '.join(chs)}" for t, chs in PENDING.items()]
     open(path, 'w', encoding='utf-8').write('\n'.join(out) + '\n')
 
 
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--check-iptv', action='store_true', help='probe the live streams and exit')
+    ap.add_argument('--no-library', action='store_true', help='build without the Plex library even if its share is mounted')
     args = ap.parse_args()
     if args.check_iptv:
         return check_iptv()
-    channels, programs, errors = resolve(CHANNELS, Archive())
-    if errors:
-        print('\n'.join(errors), file=sys.stderr)
-        sys.exit(1)
+    lib = None
+    if not args.no_library and plex.available():
+        print(f'Reading the Plex library at {plex.PLEX_DB}', file=sys.stderr)
+        lib = plex.Library()
+    elif not args.no_library:
+        print(f'No Plex library at {plex.PLEX_DB}: building without the library channels', file=sys.stderr)
+    try:
+        channels, programs, sources, errors, waiting = resolve(CHANNELS + networked(LIBRARY_CHANNELS), Archive(), lib)
+        if errors:
+            print('\n'.join(errors), file=sys.stderr)
+            sys.exit(1)
+        missing, ads = [], {}
+        if lib:
+            missing = lib.attach(programs, sources, ENGLISH_LANGUAGE)
+            ad_programs, ads = plex.build_ads(AD_SOURCES)
+            programs.update(ad_programs)
+            report = lib.report()
+    finally:
+        if lib:
+            lib.close()
     os.makedirs(os.path.join(ROOT, 'ui', 'data'), exist_ok=True)
-    lineup = dict(generated=datetime.datetime.now().isoformat(timespec='seconds'), channels=channels, programs=programs, ads={})
+    lineup = dict(generated=datetime.datetime.now().isoformat(timespec='seconds'), channels=channels, programs=programs, ads=ads)
     with open(os.path.join(ROOT, 'ui', 'data', 'lineup.json'), 'w', encoding='utf-8') as f:
         json.dump(lineup, f, ensure_ascii=False, separators=(',', ':'))
-    write_markdown(channels, programs, os.path.join(ROOT, 'LINEUP.md'))
+    write_markdown(channels, programs, os.path.join(ROOT, 'LINEUP.md'), missing, ads, waiting)
     print(f"{len(channels)} channels, {len(programs)} programs.")
+    if waiting:
+        print(f"Off the air (nothing to air without the library): {', '.join(waiting)}")
+    if lib:
+        for line in report:
+            print(line)
 
 
 if __name__ == '__main__':

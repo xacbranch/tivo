@@ -102,7 +102,7 @@ export class SystemInfo extends MenuScreen {
     super(app, {
       title: 'System Information', theme: 'violet',
       items: [
-        line('Program source', 'Live streams and archive.org (built-in scheduler)'),
+        line('Program source', 'Plex library, live streams and archive.org (built-in scheduler)'),
         line('Channels', CHANNELS.length),
         line('Video output', '480i composite, 4:3'),
         line('Remote', 'TiVo peanut (IR)'),

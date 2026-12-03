@@ -10,3 +10,8 @@ __pycache__/
 node_modules/
 # your own videos and the DVR's recordings
 media/
+# the Plex library build's own caches, and the subtitles it extracts
+tools/.durations.json
+tools/.integrity.json
+tools/.media.json
+ui/data/subs/

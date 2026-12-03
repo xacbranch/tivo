@@ -2,7 +2,7 @@
 // these same keys, so the keyboard is a stand-in for the remote during design.
 export const KEYMAP = {
   // top of the peanut
-  t: 'tivo', Home: 'tivo',
+  t: 'tivo', Home: 'tivo', BrowserHome: 'tivo', // a remote receiver's "home" key is the TiVo button
   o: 'power', Power: 'power', TV: 'livetv',
   l: 'livetv',
   v: 'input', TVInput: 'input',
