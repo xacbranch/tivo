@@ -39,7 +39,7 @@ function toAiring(a) {
     const radio = p.k === 'radio';
     const genre = radio ? 'Radio' : p.k === 'weather' ? 'Weather' : 'Live';
     if (!liveShows.has(a.id)) liveShows.set(a.id, { title: p.t, genre, rating: '', movie: false, cast: '' });
-    const desc = radio ? `${p.s} Live radio from ${p.city}, New Mexico.` : p.k === 'weather' ? p.s : `${p.s} Live internet channel.`;
+    const desc = radio ? `${p.s} Live from ${p.place}.` : p.k === 'weather' ? p.s : `${p.s} Live internet channel.`;
     return { key: a.id, program: p, live: true, radio, show: liveShows.get(a.id), epTitle: '', desc,
              start: a.start, end: a.end, mediaEnd: a.end, dur: p.d, recording: false };
   }

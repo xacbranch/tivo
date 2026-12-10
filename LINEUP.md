@@ -1,11 +1,13 @@
 # Channel Lineup
 
-104 channels: 65 on a schedule (515 films and 1767 episodes on the air, from the Plex library and archive.org), 30 live, 7 radio and 2 weather. Generated December 2, 2026 by `tools/build_lineup.py` from `tools/channels.py`.
+105 channels: 65 on a schedule (515 films and 1767 episodes on the air, from the Plex library and archive.org), 30 live, 8 radio and 2 weather. Generated December 4, 2026 by `tools/build_lineup.py` from `tools/channels.py`.
 
 Every scheduled channel runs 24 hours on a fixed schedule. Tune in and the program is already under way, and because everything is recorded you can rewind to the start of whatever is on. Programs start on the hour or half hour; channels with commercials fill the gap after a program with whole spots, the rest show an "up next" card.
 
 | Ch | Call | Channel | Description | Programs | Hours |
 |---|---|---|---|---|---|
+| 2 | XMAS | **Christmas** | Christmas movies around the clock. Holiday cartoons weekend mornings, holiday episodes Sundays at 8, the naughty list after 10. | 28 | 45 |
+| 3 | CAROLS | **Christmas Lounge** | Jazz trios, strings and the crooners' Christmas records, around the clock. No commercials. | live | 24/7 |
 | 5 | PBS | **PBS** | PBS's national schedule (Pacific feed). New Mexico PBS needs an antenna. | live | 24/7 |
 | 7 | KOAT | **KOAT Action 7 News** | Albuquerque's ABC station: Action 7 News, and Very Local between newscasts. | live | 24/7 |
 | 8 | DIRTYS | **Dirty's Golf Weather** | How Albuquerque's city golf courses are playing, from live weather. | live | 24/7 |
@@ -75,7 +77,6 @@ Every scheduled channel runs 24 hours on a fixed schedule. Tune in and the progr
 | 627 | MONSTR | **Monsters HD** | Monsters, mutants, werewolves and worse. | 32 | 52 |
 | 628 | OCCULT | **Witching Hour** | Witches, devils, curses and cults. | 26 | 46 |
 | 629 | AUTUMN | **Cozy Autumn** | Sweaters, falling leaves and something warm to drink. Holiday episodes Sundays at 8. | 116 | 57 |
-| 630 | XMAS | **Cozy Christmas** | Christmas movies around the clock. Holiday cartoons weekend mornings, holiday episodes Sundays at 8. | 18 | 26 |
 | 700 | MST3K | **Mystery Science Theater 3000** | Joel, Mike and the bots riff on terrible movies. | live | 24/7 |
 | 701 | RIFFTRX | **RiffTrax** | The MST3K crew, still riffing. | live | 24/7 |
 | 702 | DRWHO | **Doctor Who Classic** | The Doctor, 1963 to 1989. | live | 24/7 |
@@ -110,6 +111,42 @@ Every scheduled channel runs 24 hours on a fixed schedule. Tune in and the progr
 | 805 | KHFM | **KHFM 95.5 Classical** | Classical music for New Mexico. | live | 24/7 |
 | 806 | KRWG | **KRWG 90.7 FM** | Public radio for southern New Mexico. | live | 24/7 |
 | 807 | KNCE | **KNCE 93.5 True Taos Radio** | Independent radio from Taos. | live | 24/7 |
+
+## 2 XMAS: Christmas
+
+*Christmas movies around the clock. Holiday cartoons weekend mornings, holiday episodes Sundays at 8, the naughty list after 10.*
+
+Between programs: holiday commercials.
+
+| Starts | Programming |
+|---|---|
+| 6:00 am | Movies: 15 films, shuffled |
+| 9:00 am (Sun, Sat only) | Movies: 15 films, shuffled (standing in) |
+| 11:30 am (Sun, Sat only) | Movies: 15 films, shuffled |
+| 8:00 pm (Sun only) | What's New Scooby-Doo? (in order) |
+| 8:30 pm (Sun only) | Louie (in order) |
+| 9:00 pm (Sun only) | Desperate Housewives (in order) |
+| 10:00 pm | Naughty: 8 films, shuffled |
+
+**New Year's Eve** (12-31 to 12-31):
+
+| Starts | Programming |
+|---|---|
+| 6:00 am | Movies: 15 films, shuffled |
+| 8:00 pm | the When Harry Met Sally... → Strange Days run, in order |
+| 12:30 am | Naughty: 8 films, shuffled |
+
+- **films** (15): It's a Wonderful Life (1946), How the Grinch Stole Christmas! (1966), Gremlins (1984), Christmas Vacation (1989), Home Alone (1990), Edward Scissorhands (1990), Home Alone 2: Lost in New York (1992), The Muppet Christmas Carol (1992), Miracle on 34th Street (1994), Smoke (1995), Stepmom (1998), How the Grinch Stole Christmas (2000), Love Actually (2003), Tokyo Godfathers (2003), The Holdovers (2023)
+
+- **naughty** (8): Gremlins (1984), Brazil (1985), The Long Kiss Goodnight (1996), Go (1999), Bad Santa (2003), Kiss Kiss Bang Bang (2005), Tangerine (2015), Terrifier 3 (2024)
+
+- **nye** (2): When Harry Met Sally... (1989), Strange Days (1995)
+
+- **What's New Scooby-Doo?**: 1 episodes
+
+- **Louie**: 1 episodes
+
+- **Desperate Housewives**: 2 episodes
 
 ## 9 GOLF: The Golf Channel
 
@@ -1125,30 +1162,6 @@ Between programs: commercials.
 - **Courage the Cowardly Dog**: 52 episodes
 
 - **What's New Scooby-Doo?**: 39 episodes
-
-- **Louie**: 1 episodes
-
-- **Desperate Housewives**: 2 episodes
-
-## 630 XMAS: Cozy Christmas
-
-*Christmas movies around the clock. Holiday cartoons weekend mornings, holiday episodes Sundays at 8.*
-
-Between programs: holiday commercials.
-
-| Starts | Programming |
-|---|---|
-| 6:00 am | Movies: 14 films, shuffled |
-| 9:00 am (Sun, Sat only) | Movies: 14 films, shuffled (standing in) |
-| 11:30 am (Sun, Sat only) | Movies: 14 films, shuffled |
-| 8:00 pm (Sun only) | What's New Scooby-Doo? (in order) |
-| 8:30 pm (Sun only) | Louie (in order) |
-| 9:00 pm (Sun only) | Desperate Housewives (in order) |
-| 11:00 pm (Sun only) | Movies: 14 films, shuffled |
-
-- **films** (14): It's a Wonderful Life (1946), How the Grinch Stole Christmas! (1966), Gremlins (1984), Christmas Vacation (1989), Home Alone (1990), Edward Scissorhands (1990), Home Alone 2: Lost in New York (1992), The Muppet Christmas Carol (1992), Miracle on 34th Street (1994), Smoke (1995), How the Grinch Stole Christmas (2000), Love Actually (2003), Tokyo Godfathers (2003), The Holdovers (2023)
-
-- **What's New Scooby-Doo?**: 1 episodes
 
 - **Louie**: 1 episodes
 

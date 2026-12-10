@@ -419,7 +419,9 @@ def resolve(channels, archive, lib=None):
     # radio: audio streams with a station card
     for ch in RADIO:
         pid = f"r{ch['num']}"
-        programs[pid] = dict(k='radio', t=ch['name'], d=60, s=ch['tagline'], u=ch['url'], city=ch['city'], call=ch['call'])
+        # place: the card's third line (a station's city, or where a web stream comes from)
+        place = ch.get('place') or f"{ch['city']}, New Mexico"
+        programs[pid] = dict(k='radio', t=ch['name'], d=60, s=ch['tagline'], u=ch['url'], place=place, call=ch['call'])
         out_channels.append(dict(num=ch['num'], call=ch['call'], name=ch['name'], tagline=ch['tagline'], live=True, radio=True,
                                  pools={'live': dict(order='sequential', items=[pid])},
                                  dayparts=[dict(at='06:00', pool='live')], seasons=[]))

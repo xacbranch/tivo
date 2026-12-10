@@ -464,8 +464,15 @@ IPTV = [
 ]
 
 
-# New Mexico radio, carried like the music channels on DirecTV: audio with a station card.
+# Radio, carried like the music channels on DirecTV: audio with a station card. New Mexico
+# stations in the 800s; Christmas music at 3, next to the Christmas channel. A station has a
+# city (in New Mexico) or a place (where a web stream comes from) for the card.
 RADIO = [
+    # jazz trios, strings and the crooners' Christmas records, 24 hours, no commercials (checked on air:
+    # Nat King Cole, Doris Day, Ferrante & Teicher)
+    dict(num='3', call='CAROLS', name='Christmas Lounge', place='stupidpotato.com',
+         tagline="Jazz trios, strings and the crooners' Christmas records, around the clock. No commercials.",
+         url='https://stupidpotato.com/christmas-lounge/live'),
     dict(num='801', call='KANW', name='KANW 89.1 FM', city='Albuquerque', tagline='Public radio: NPR news and New Mexico music.',
          url='https://playerservices.streamtheworld.com/api/livestream-redirect/KANWFM.mp3'),
     dict(num='802', call='KANW2', name='KANW-2 89.1 HD2', city='Albuquerque', tagline="KANW's second channel.",
@@ -1307,7 +1314,7 @@ LIBRARY_CHANNELS = [
             'Halloween H20: 20 Years Later (1998)', 'House of 1000 Corpses (2003)', 'The Hills Have Eyes (2006)',
             'The Strangers (2008)', 'Terrifier 3 (2024)', 'Destroyer (1988)'),
     }, dayparts=[dp('06:00', 'horror'), dp('20:00', 'classics'), dp('23:00', 'slashers'), dp('01:00', 'horror')]),
-    # ── the cozy channels: made up, so after the real networks ──
+    # ── the cozy channels: made up, so after the real networks (Christmas is channel 2) ──
     # Films all day; weekend-morning cartoons; Sunday at 8, the library's holiday episodes
     dict(num='629', call='AUTUMN', name='Cozy Autumn', ads='general',
          tagline='Sweaters, falling leaves and something warm to drink. Holiday episodes Sundays at 8.', pools={
@@ -1332,24 +1339,37 @@ LIBRARY_CHANNELS = [
         dp('20:00', 'hw_scooby', hard=True, days=[0]), dp('20:30', 'hw_louie', days=[0]),
         dp('21:00', 'hw_dh', days=[0]), dp('23:00', 'films', days=[0]),
     ]),
-    dict(num='630', call='XMAS', name='Cozy Christmas', ads='christmas',
-         tagline='Christmas movies around the clock. Holiday cartoons weekend mornings, holiday episodes Sundays at 8.', pools={
+    # Christmas is channel 2, the first stop on the dial. Every film in the library that's set at
+    # Christmas: the stocking all day, the naughty list after 10 (Christmas with a body count or a
+    # bar tab), holiday cartoons weekend mornings, the library's holiday episodes Sundays at 8, and
+    # a New Year's Eve double feature.
+    dict(num='2', call='XMAS', name='Christmas', ads='christmas',
+         tagline='Christmas movies around the clock. Holiday cartoons weekend mornings, holiday episodes Sundays at 8, '
+                 'the naughty list after 10.', pools={
         'films': movies(
             "It's a Wonderful Life (1946)", 'How the Grinch Stole Christmas! (1966)', 'Gremlins (1984)',
             'Christmas Vacation (1989)', 'Home Alone (1990)', 'Edward Scissorhands (1990)',
             'Home Alone 2: Lost in New York (1992)', 'The Muppet Christmas Carol (1992)', 'Miracle on 34th Street (1994)',
-            'Smoke (1995)', 'How the Grinch Stole Christmas (2000)', 'Love Actually (2003)', 'Tokyo Godfathers (2003)',
-            'The Holdovers (2023)'),
+            'Smoke (1995)', 'Stepmom (1998)', 'How the Grinch Stole Christmas (2000)', 'Love Actually (2003)',
+            'Tokyo Godfathers (2003)', 'The Holdovers (2023)'),
+        'naughty': movies(
+            'Gremlins (1984)', 'Brazil (1985)', 'The Long Kiss Goodnight (1996)', 'Go (1999)', 'Bad Santa (2003)',
+            'Kiss Kiss Bang Bang (2005)', 'Tangerine (2015)', 'Terrifier 3 (2024)'),
         # December 2004: Grandma Got Run Over by a Reindeer on CN, Mickey's Once Upon a Christmas on Disney
         'holiday04': tapes('cn04', fallback='films', ads='christmas'),  # cn04 went dark on archive.org: films stand in
         'xm_scooby': show("What's New, Scooby-Doo?", episodes=[(1, 10)]),
         'xm_louie': show('Louie (2010)', episodes=[(3, 13)]),
         'xm_dh': show('Desperate Housewives', episodes=[(3, 10), (6, 10)]),
+        # New Year's Eve: a party in 1988, then the last night of 1999
+        'nye': movies('When Harry Met Sally... (1989)', 'Strange Days (1995)', order='sequential'),
     }, dayparts=[
         dp('06:00', 'films'),
         dp('09:00', 'holiday04', hard=True, days=[0, 6]), dp('11:30', 'films', days=[0, 6]),
-        dp('20:00', 'xm_scooby', hard=True, days=[0]), dp('20:30', 'xm_louie', days=[0]),
-        dp('21:00', 'xm_dh', days=[0]), dp('23:00', 'films', days=[0]),
+        dp('20:00', 'xm_scooby', hard=True, days=[0]), dp('20:30', 'xm_louie', days=[0]), dp('21:00', 'xm_dh', days=[0]),
+        dp('22:00', 'naughty'),
+    ], seasons=[
+        dict(name="New Year's Eve", **{'from': '12-31', 'to': '12-31'},
+             dayparts=[dp('06:00', 'films'), dp('20:00', 'nye', hard=True), dp('00:30', 'naughty')]),
     ]),
 ]
 

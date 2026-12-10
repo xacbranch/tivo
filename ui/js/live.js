@@ -529,7 +529,7 @@ export class LiveTV {
       const $ = (s) => this.radioEl.querySelector(s);
       $('.r-call').textContent = ch.call.replace(/2$/, '-2');
       $('.r-name').textContent = ch.name;
-      $('.r-city').textContent = `${p.city}, New Mexico`;
+      $('.r-city').textContent = p.place;
       $('.r-title').textContent = p.s;
       this.nowPlayingAt = 0;
     }

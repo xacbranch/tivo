@@ -480,15 +480,22 @@ function icyTitle(url, redirects = 4) {
       }
       const every = Number(res.headers['icy-metaint']);
       if (!every) { req.destroy(); return resolve(''); }
+      // the first blocks can be empty (some stations only fill one in every few seconds):
+      // read on until one names the song, within the timeout
       let buf = Buffer.alloc(0);
       res.on('data', (chunk) => {
         buf = Buffer.concat([buf, chunk]);
-        if (buf.length <= every) return;
-        const len = buf[every] * 16;
-        if (buf.length < every + 1 + len) return;
-        const meta = buf.subarray(every + 1, every + 1 + len).toString('utf8');
-        req.destroy();
-        resolve((/StreamTitle='([^']*)'/.exec(meta) || [])[1] || '');
+        while (buf.length > every) {
+          const len = buf[every] * 16;
+          if (buf.length < every + 1 + len) return;
+          const meta = buf.subarray(every + 1, every + 1 + len).toString('utf8');
+          buf = buf.subarray(every + 1 + len);
+          // some stations sign their titles ("Artist - Song | station.com"): the card wants the song
+          // the value runs to the closing "';" (titles have apostrophes: I'll Be Home for Christmas)
+          const title = ((/StreamTitle='(.*?)';/.exec(meta) || /StreamTitle='([^']*)'/.exec(meta) || [])[1] || '')
+            .replace(/\s*\|\s*[\w.-]+\.[a-z]{2,}\s*$/i, '');
+          if (title) { req.destroy(); return resolve(title); }
+        }
       });
     });
     req.on('error', () => resolve(''));

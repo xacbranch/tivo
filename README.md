@@ -36,11 +36,13 @@ The sample lineup is set in Albuquerque and northern New Mexico (Mountain time).
 
 | Ch | Channel | Source |
 |---|---|---|
+| 2 | Christmas | the Plex library's Christmas films around the clock, the naughty list after 10, holiday cartoons weekend mornings and holiday episodes Sunday nights; a New Year's Eve double feature |
+| 3 | Christmas Lounge | live audio: jazz trios, strings and the crooners' Christmas records, no commercials (stupidpotato.com), with a station card |
 | 5 | PBS | live (PBS's national feed) |
 | 7 | KOAT Action 7 News | live (Albuquerque ABC newscasts; the guide follows KOAT's newscast times) |
 | 8 | Dirty's Golf Weather | weather: how Albuquerque's city golf courses are playing, with flyovers of every hole |
 | 9 | The Golf Channel | archive.org: Golf Channel shows taped 2001–2005, instruction tapes and golf comedies |
-| 203–630 | HBO, Cinemax, TCM, AMC, Sci Fi, Comedy Central, Lifetime, Bravo, IFC, Sundance, the Encores, Anime Network, Funimation and 40 more | the Plex library: 62 channels curated film by film in `LIBRARY_CHANNELS`, on DirecTV's 2005 numbers, with 2000s commercials between programs; built only when the library share is mounted |
+| 203–629 | HBO, Cinemax, TCM, AMC, Sci Fi, Comedy Central, Lifetime, Bravo, IFC, Sundance, the Encores, Anime Network, Funimation and 40 more | the Plex library: 62 channels curated film by film in `LIBRARY_CHANNELS`, on DirecTV's 2005 numbers, with 2000s commercials between programs; built only when the library share is mounted |
 | 296 | Cartoon Network | archive.org off-air tapes 1998–2003 around the library's Cartoon Cartoons, Dragon Ball, Sailor Moon and Naruto; Toonami at 5, [adult swim] at 11 |
 | 299 | Nickelodeon | archive.org: off-air tapes 1998–2003, SNICK on Saturday, TEENick on Sunday, Nick at Nite after 8 |
 | 354 | G4 | archive.org: Attack of the Show! live at 5, X-Play at 6, on G4's real 2008 grid |
@@ -241,7 +243,7 @@ dict(num='801', call='KANW', name='KANW 89.1 FM', city='Albuquerque',
      url='https://playerservices.streamtheworld.com/api/livestream-redirect/KANWFM.mp3'),
 ```
 
-Any direct audio stream URL works (most stations' "listen live" players use StreamTheWorld or a similar host; open the player and watch the browser's network tab). The station card shows the song playing when the stream reports it.
+Any direct audio stream URL works (most stations' "listen live" players use StreamTheWorld or a similar host; open the player and watch the browser's network tab). `city=` puts "City, New Mexico" on the station card; a web station gives `place=` instead (where it comes from). The station card shows the song playing when the stream reports it.
 
 ### The weather channel and the golf weather
 
