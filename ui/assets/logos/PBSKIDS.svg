@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 120" width="300" height="120">
+  <!-- PBS Kids, 1999-2013 era, drawn by hand: the green dot with a face, and the wordmark -->
+  <circle cx="60" cy="60" r="52" fill="#3fa535"/>
+  <circle cx="60" cy="60" r="44" fill="#4cc23e"/>
+  <circle cx="44" cy="50" r="7" fill="#ffffff"/>
+  <circle cx="76" cy="50" r="7" fill="#ffffff"/>
+  <path d="M38 70 Q60 92 82 70" fill="none" stroke="#ffffff" stroke-width="7" stroke-linecap="round"/>
+  <g font-family="'Arial Black', 'Helvetica Neue', 'Nimbus Sans', Arial, sans-serif" font-weight="900" fill="#1b1b1b">
+    <text x="126" y="58" font-size="46" textLength="160" lengthAdjust="spacingAndGlyphs">PBS</text>
+    <text x="126" y="104" font-size="46" textLength="160" lengthAdjust="spacingAndGlyphs">KIDS</text>
+  </g>
+</svg>

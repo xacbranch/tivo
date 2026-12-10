@@ -1,12 +1,12 @@
 # Channel Lineup
 
-105 channels: 65 on a schedule (515 films and 1767 episodes on the air, from the Plex library and archive.org), 30 live, 8 radio and 2 weather. Generated December 4, 2026 by `tools/build_lineup.py` from `tools/channels.py`.
+106 channels: 66 on a schedule (515 films and 3890 episodes on the air, from the Plex library and archive.org), 30 live, 8 radio and 2 weather. Generated December 10, 2026 by `tools/build_lineup.py` from `tools/channels.py`.
 
 Every scheduled channel runs 24 hours on a fixed schedule. Tune in and the program is already under way, and because everything is recorded you can rewind to the start of whatever is on. Programs start on the hour or half hour; channels with commercials fill the gap after a program with whole spots, the rest show an "up next" card.
 
 | Ch | Call | Channel | Description | Programs | Hours |
 |---|---|---|---|---|---|
-| 2 | XMAS | **Christmas** | Christmas movies around the clock. Holiday cartoons weekend mornings, holiday episodes Sundays at 8, the naughty list after 10. | 28 | 45 |
+| 2 | XMAS | **Christmas** | Christmas movies around the clock. Holiday cartoons weekend mornings, holiday episodes Sundays at 8, the naughty list after 10. | 28 | 46 |
 | 3 | CAROLS | **Christmas Lounge** | Jazz trios, strings and the crooners' Christmas records, around the clock. No commercials. | live | 24/7 |
 | 5 | PBS | **PBS** | PBS's national schedule (Pacific feed). New Mexico PBS needs an antenna. | live | 24/7 |
 | 7 | KOAT | **KOAT Action 7 News** | Albuquerque's ABC station: Action 7 News, and Very Local between newscasts. | live | 24/7 |
@@ -16,7 +16,7 @@ Every scheduled channel runs 24 hours on a fixed schedule. Tune in and the progr
 | 242 | USA | **USA Network** | Edge of your seat, every hour. | 62 | 109 |
 | 244 | SCIFI | **Sci Fi Channel** | Science fiction around the clock. | 40 | 78 |
 | 245 | TNT | **TNT** | A different franchise every day, start to finish. | 46 | 83 |
-| 247 | TBS | **TBS** | Expeditions, quests and the far horizon. | 36 | 78 |
+| 247 | TBS | **TBS** | Expeditions, quests and the far horizon. | 38 | 82 |
 | 248 | FX | **FX** | Every film we have from the 1990s. | 108 | 199 |
 | 249 | COMEDY | **Comedy Central** | Sitcoms by day, comedies by night. | 125 | 118 |
 | 251 | OXYGEN | **Oxygen** | Films directed by women. | 24 | 41 |
@@ -31,9 +31,10 @@ Every scheduled channel runs 24 hours on a fixed schedule. Tune in and the progr
 | 277 | TRAV | **Travel Channel** | Food, travel, and Tony Bourdain. | 98 | 79 |
 | 278 | DSC | **Discovery Channel** | Real life, stranger than fiction. | 29 | 37 |
 | 290 | DISNEY | **Disney Channel** | Family favorites, all day. | 29 | 53 |
+| 295 | PBSKIDS | **PBS Kids** | Sesame Street at 7, 11 and 7. Mister Rogers after it, Arthur at 3, Teletubbies before bed. | 2123 | 1050 |
 | 296 | CN | **Cartoon Network** | Cartoon Cartoons at 3, Toonami at 4, [adult swim] at 11. | 599 | 322 |
 | 299 | NICK | **Nickelodeon** | Nicktoons all day, SNICK on Saturday, Nick at Nite after 8. | 62 | 28 |
-| 311 | ABCFAM | **ABC Family** | Date-night romance, with the holidays as they come. | 78 | 133 |
+| 311 | ABCFAM | **ABC Family** | Date-night romance, with the holidays as they come. | 78 | 134 |
 | 312 | HALMRK | **Hallmark Channel** | Feel-good films for a blanket and a bowl of noodles. | 25 | 47 |
 | 315 | TRIO | **Trio** | Cult, surreal and strange. Always after dark here. | 32 | 58 |
 | 325 | SPIKE | **Spike TV** | Explosions by day. Street racing after midnight. | 42 | 78 |
@@ -136,7 +137,7 @@ Between programs: holiday commercials.
 | 8:00 pm | the When Harry Met Sally... → Strange Days run, in order |
 | 12:30 am | Naughty: 8 films, shuffled |
 
-- **films** (15): It's a Wonderful Life (1946), How the Grinch Stole Christmas! (1966), Gremlins (1984), Christmas Vacation (1989), Home Alone (1990), Edward Scissorhands (1990), Home Alone 2: Lost in New York (1992), The Muppet Christmas Carol (1992), Miracle on 34th Street (1994), Smoke (1995), Stepmom (1998), How the Grinch Stole Christmas (2000), Love Actually (2003), Tokyo Godfathers (2003), The Holdovers (2023)
+- **films** (15): It's a Wonderful Life (1946), How the Grinch Stole Christmas! - The Ultimate Edition (1966), Gremlins (1984), Christmas Vacation (1989), Home Alone (1990), Edward Scissorhands (1990), Home Alone 2: Lost in New York (1992), The Muppet Christmas Carol (1992), Miracle on 34th Street (1994), Smoke (1995), Stepmom (1998), How the Grinch Stole Christmas (2000), Love Actually (2003), Tokyo Godfathers (2003), The Holdovers (2023)
 
 - **naughty** (8): Gremlins (1984), Brazil (1985), The Long Kiss Goodnight (1996), Go (1999), Bad Santa (2003), Kiss Kiss Bang Bang (2005), Tangerine (2015), Terrifier 3 (2024)
 
@@ -254,9 +255,9 @@ Between programs: commercials.
 
 | Starts | Programming |
 |---|---|
-| 6:00 am | Adventure: 36 films, shuffled |
+| 6:00 am | Adventure: 38 films, shuffled |
 
-- **adventure** (36): Lawrence of Arabia (1962), The Good, the Bad and the Ugly (1966), El Topo (1970), Sorcerer (1977), Star Wars: Episode IV - A New Hope (1977), Asparagus (1979), Cannibal Holocaust (1980), Star Wars: Episode V - The Empire Strikes Back (1980), Fitzcarraldo (1982), Star Wars: Episode VI - Return of the Jedi (1983), Legend (1985), Aliens (1986), Big Trouble in Little China (1986), The Mission (1986), The Princess Bride (1987), Freeway Speedway (1988), Freeway Speedway 2 (1990), Freeway Speedway 3 (1991), My Own Private Idaho (1991), Terminator 2: Judgment Day (1991), Megalopolis Express Way Trial 4 (1992), Starship Troopers (1997), Fear and Loathing in Las Vegas (1998), Star Wars: Episode I - The Phantom Menace (1999), Gladiator (2000), The Lord of the Rings: The Fellowship of the Ring (2001), Star Wars: Episode II - Attack of the Clones (2002), The Lord of the Rings: The Two Towers (2002), Pirates of the Caribbean: The Curse of the Black Pearl (2003), The Lord of the Rings: The Return of the King (2003), Spider-Man 2 (2004), Tropic Thunder (2008), Valhalla Rising (2009), Skyfall (2012), Interstellar (2014), Embrace of the Serpent (2015)
+- **adventure** (38): Lawrence of Arabia (1962), The Good, the Bad and the Ugly (1966), El Topo (1970), Sorcerer (1977), Star Wars: Episode IV - A New Hope (1977), Asparagus (1979), Cannibal Holocaust (1980), Star Wars: Episode V - The Empire Strikes Back (1980), Fitzcarraldo (1982), Star Wars: Episode VI - Return of the Jedi (1983), Legend (1985), Aliens (1986), Big Trouble in Little China (1986), The Mission (1986), The Princess Bride (1987), Freeway Speedway (1988), Freeway Speedway 2 (1990), Freeway Speedway 3 (1991), My Own Private Idaho (1991), Terminator 2: Judgment Day (1991), Megalopolis Express Way Trial 4 (1992), Starship Troopers (1997), Fear and Loathing in Las Vegas (1998), Star Wars: Episode I - The Phantom Menace (1999), Crouching Tiger, Hidden Dragon (2000), Gladiator (2000), The Lord of the Rings: The Fellowship of the Ring (2001), Spider-Man (2002), Star Wars: Episode II - Attack of the Clones (2002), The Lord of the Rings: The Two Towers (2002), Pirates of the Caribbean: The Curse of the Black Pearl (2003), The Lord of the Rings: The Return of the King (2003), Spider-Man 2 (2004), Tropic Thunder (2008), Valhalla Rising (2009), Skyfall (2012), Interstellar (2014), Embrace of the Serpent (2015)
 
 ## 248 FX: FX
 
@@ -268,7 +269,7 @@ Between programs: commercials.
 |---|---|
 | 6:00 am | Nineties: 108 films, shuffled |
 
-- **nineties** (108): Arachnophobia (1990), Child's Play 2 (1990), Close-Up (1990), Edward Scissorhands (1990), Erotic Ghost Story (1990), Freeway Speedway 2 (1990), GoodFellas (1990), Gremlins 2: The New Batch (1990), Home Alone (1990), Pump Up the Volume (1990), The NeverEnding Story II: The Next Chapter (1990), The Reflecting Skin (1990), Trust (1990), Barton Fink (1991), Don't Tell Mom the Babysitter's Dead (1991), Freeway Speedway 3 (1991), My Own Private Idaho (1991), Night on Earth (1991), Terminator 2: Judgment Day (1991), The Adjuster (1991), Army of Darkness (1992), Bad Lieutenant (1992), Basic Instinct (1992), Braindead (1992), Freeway Speedway 5 (1992), Hard Boiled (1992), Home Alone 2: Lost in New York (1992), Jamon Jamon (1992), Lessons of Darkness (1992), Megalopolis Express Way Trial 4 (1992), My Cousin Vinny (1992), The Muppet Christmas Carol (1992), Twin Peaks: Fire Walk with Me (1992), Dazed and Confused (1993), Hocus Pocus (1993), Household Saints (1993), Necronomicon: Book of Dead (1993), The Crush (1993), The Wedding Banquet (1993), True Romance (1993), Body Melt (1994), Cemetery Man (1994), China Moon (1994), Eat Drink Man Woman (1994), Miracle on 34th Street (1994), Natural Born Killers (1994), Satantango (1994), Before Sunrise (1995), Desperado (1995), Fallen Angels (1995), Ghost in the Shell (1995), Hackers (1995), Halloween: The Curse of Michael Myers (1995), Heat (1995), La haine (1995), Party Girl (1995), Safe (1995), Smoke (1995), Strange Days (1995), The Brady Bunch Movie (1995), The Usual Suspects (1995), Underground (1995), A Summer's Tale (1996), Haru (1996), Mars Attacks! (1996), Megalopolis Expressway Trial: Max (1996), She-Shaman (1996), Stealing Beauty (1996), The Birdcage (1996), The Long Kiss Goodnight (1996), Trainspotting (1996), Cure (1997), Dobermann (1997), Funny Games (1997), Grosse Pointe Blank (1997), Gummo (1997), Lost Highway (1997), Neon Genesis Evangelion: Death and Rebirth (1997), Neon Genesis Evangelion: The End of Evangelion (1997), Perfect Blue (1997), Rainy Dog (1997), Starship Troopers (1997), Taste of Cherry (1997), Blade (1998), Enemy of the State (1998), Eternity and a Day (1998), Fear and Loathing in Las Vegas (1998), Halloween H20: 20 Years Later (1998), Halloweentown (1998), Run Lola Run (1998), Rush Hour (1998), Stepmom (1998), The Big Lebowski (1998), The Idiots (1998), The Thin Red Line (1998), Wild Things (1998), You've Got Mail (1998), All About My Mother (1999), Audition (1999), Dead or Alive (1999), Ghost Dog: The Way of the Samurai (1999), Go (1999), Magnolia (1999), Payback (1999), Ratcatcher (1999), Star Wars: Episode I - The Phantom Menace (1999), The Sixth Sense (1999), Wild Zero (1999)
+- **nineties** (108): Arachnophobia (1990), Child's Play 2 (1990), Close-Up (1990), Edward Scissorhands (1990), Erotic Ghost Story (1990), Freeway Speedway 2 (1990), GoodFellas (1990), Gremlins 2: The New Batch (1990), Home Alone (1990), Pump Up the Volume (1990), The NeverEnding Story II: The Next Chapter (1990), The Reflecting Skin (1990), Trust (1990), Barton Fink (1991), Don't Tell Mom the Babysitter's Dead (1991), Freeway Speedway 3 (1991), My Own Private Idaho (1991), Night on Earth (1991), Terminator 2: Judgment Day (1991), The Adjuster (1991), Army of Darkness (1992), Bad Lieutenant (1992), Basic Instinct (1992), Braindead (1992), Freeway Speedway 5 (1992), Hard Boiled (1992), Home Alone 2: Lost in New York (1992), Jamon Jamon (1992), Lessons of Darkness (1992), Megalopolis Express Way Trial 4 (1992), My Cousin Vinny (1992), The Muppet Christmas Carol (1992), Twin Peaks: Fire Walk with Me (1992), Dazed and Confused (1993), Hocus Pocus (1993), Household Saints (1993), Necronomicon: Book of Dead (1993), The Crush (1993), The Wedding Banquet (1993), True Romance (1993), Body Melt (1994), Cemetery Man (1994), China Moon (1994), Eat Drink Man Woman (1994), Miracle on 34th Street (1994), Natural Born Killers (1994), Satantango (1994), Before Sunrise (1995), Desperado (1995), Fallen Angels (1995), Ghost in the Shell (1995), Hackers (1995), Halloween: The Curse of Michael Myers (1995), Heat (1995), La haine (1995), Party Girl (1995), Safe (1995), Smoke (1995), Strange Days (1995), The Brady Bunch Movie (1995), The Usual Suspects (1995), Underground (1995), (Haru) (1996), A Summer's Tale (1996), Mars Attacks! (1996), Megalopolis Expressway Trial: Max (1996), She-Shaman (1996), Stealing Beauty (1996), The Birdcage (1996), The Long Kiss Goodnight (1996), Trainspotting (1996), Cure (1997), Dobermann (1997), Funny Games (1997), Grosse Pointe Blank (1997), Gummo (1997), Lost Highway (1997), Neon Genesis Evangelion: Death and Rebirth (1997), Neon Genesis Evangelion: The End of Evangelion (1997), Perfect Blue (1997), Rainy Dog (1997), Starship Troopers (1997), Taste of Cherry (1997), Blade (1998), Enemy of the State (1998), Eternity and a Day (1998), Fear and Loathing in Las Vegas (1998), Halloween H20: 20 Years Later (1998), Halloweentown (1998), Run Lola Run (1998), Rush Hour (1998), Stepmom (1998), The Big Lebowski (1998), The Idiots (1998), The Thin Red Line (1998), Wild Things (1998), You've Got Mail (1998), All About My Mother (1999), Audition (1999), Dead or Alive (1999), Ghost Dog: The Way of the Samurai (1999), Go (1999), Magnolia (1999), Payback (1999), Ratcatcher (1999), Star Wars: Episode I - The Phantom Menace (1999), The Sixth Sense (1999), Wild Zero (1999)
 
 ## 249 COMEDY: Comedy Central
 
@@ -313,7 +314,7 @@ Between programs: commercials.
 | 9:00 pm (Mon, Tue, Wed, Thu, Fri, Sat only) | Desperate Housewives (in order) |
 | 11:00 pm | Love: 50 films, shuffled |
 
-- **love** (50): Ball of Fire (1941), Roman Holiday (1953), Wild Strawberries (1957), Bonjour Tristesse (1958), The Hustler (1961), La Jetée (1962), The Umbrellas of Cherbourg (1964), Doctor Zhivago (1965), Les Biches (1968), La Piscine (1969), Claire's Knee (1970), Love in the Afternoon (1972), A Woman Under the Influence (1974), Days of Heaven (1978), The Marriage of Maria Braun (1979), A Whole Night (1982), Summer Lovers (1982), A Nos Amours (1983), Pauline at the Beach (1983), Love Hotel (1985), A Room with a View (1986), The Green Ray (1986), Cinema Paradiso (1988), Shag (1989), When Harry Met Sally... (1989), The Wedding Banquet (1993), True Romance (1993), China Moon (1994), Before Sunrise (1995), Haru (1996), Stealing Beauty (1996), The Birdcage (1996), Stepmom (1998), You've Got Mail (1998), Autumn in New York (2000), In the Mood for Love (2000), Yi Yi (2000), Millennium Mambo (2001), Y Tu Mamá También (2001), Oasis (2002), The Crime of Padre Amaro (2002), Love Actually (2003), Under the Tuscan Sun (2003), Before Sunset (2004), Watching the Detectives (2007), Certified Copy (2010), A Bigger Splash (2015), The Love Witch (2016), Phantom Thread (2017), Song to Song (2017)
+- **love** (50): Ball of Fire (1941), Roman Holiday (1953), Wild Strawberries (1957), Bonjour Tristesse (1958), The Hustler (1961), La Jetée (1962), The Umbrellas of Cherbourg (1964), Doctor Zhivago (1965), Les Biches (1968), La Piscine (1969), Claire's Knee (1970), Love in the Afternoon (1972), A Woman Under the Influence (1974), Days of Heaven (1978), The Marriage of Maria Braun (1979), A Whole Night (1982), Summer Lovers (1982), A Nos Amours (1983), Pauline at the Beach (1983), Love Hotel (1985), A Room with a View (1986), The Green Ray (1986), Cinema Paradiso (1988), Shag (1989), When Harry Met Sally... (1989), The Wedding Banquet (1993), True Romance (1993), China Moon (1994), Before Sunrise (1995), (Haru) (1996), Stealing Beauty (1996), The Birdcage (1996), Stepmom (1998), You've Got Mail (1998), Autumn in New York (2000), In the Mood for Love (2000), Yi Yi (2000), Millennium Mambo (2001), Y Tu Mamá También (2001), Oasis (2002), The Crime of Padre Amaro (2002), Love Actually (2003), Under the Tuscan Sun (2003), Before Sunset (2004), Watching the Detectives (2007), Certified Copy (2010), A Bigger Splash (2015), The Love Witch (2016), Phantom Thread (2017), Song to Song (2017)
 
 - **Desperate Housewives**: 179 episodes
 
@@ -339,7 +340,7 @@ Between programs: no commercials (an up-next card).
 |---|---|
 | 6:00 am | Classic: 67 films, shuffled |
 
-- **classic** (67): A Page of Madness (1926), Alexander Nevsky (1938), Ball of Fire (1941), It's a Wonderful Life (1946), Black Narcissus (1947), In a Lonely Place (1950), Sunset Boulevard (1950), Diary of a Country Priest (1951), Ikiru (1952), Roman Holiday (1953), Seven Samurai (1954), Diabolique (1955), Ordet (1955), A Man Escaped (1956), Night and Fog (1956), Nights of Cabiria (1957), The Seventh Seal (1957), Wild Strawberries (1957), Bonjour Tristesse (1958), Cairo Station (1958), Nazarin (1959), Pickpocket (1959), The 400 Blows (1959), Breathless (1960), Jigoku (1960), L'avventura (1960), La Dolce Vita (1960), Purple Noon (1960), The Hustler (1961), Viridiana (1961), Harakiri (1962), Il Sorpasso (1962), La Jetée (1962), Lawrence of Arabia (1962), Sign of the Lion (1962), Vivre Sa Vie (1962), 8½ (1963), High and Low (1963), The House Is Black (1963), Band of Outsiders (1964), Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb (1964), I Am Cuba (1964), Red Desert (1964), The Killers (1964), The Umbrellas of Cherbourg (1964), Doctor Zhivago (1965), Pierrot le Fou (1965), Andrei Rublev (1966), Au Hasard Balthazar (1966), Daisies (1966), How the Grinch Stole Christmas! (1966), The Battle of Algiers (1966), The Good, the Bad and the Ugly (1966), The Hunt (1966), La Chinoise (1967), The Collector (1967), 2001: A Space Odyssey (1968), Les Biches (1968), Once Upon a Time in the West (1968), Rosemary's Baby (1968), The Swimmer (1968), The Valley of the Bees (1968), Antonio das Mortes (1969), Funeral Parade of Roses (1969), La Piscine (1969), My Night at Maud's (1969), The Milky Way (1969)
+- **classic** (67): A Page of Madness (1926), Alexander Nevsky (1938), Ball of Fire (1941), It's a Wonderful Life (1946), Black Narcissus (1947), In a Lonely Place (1950), Sunset Boulevard (1950), Diary of a Country Priest (1951), Ikiru (1952), Roman Holiday (1953), Seven Samurai (1954), Diabolique (1955), Ordet (1955), A Man Escaped (1956), Night and Fog (1956), Nights of Cabiria (1957), The Seventh Seal (1957), Wild Strawberries (1957), Bonjour Tristesse (1958), Cairo Station (1958), Nazarin (1959), Pickpocket (1959), The 400 Blows (1959), Breathless (1960), Jigoku (1960), L'avventura (1960), La Dolce Vita (1960), Purple Noon (1960), The Hustler (1961), Viridiana (1961), Harakiri (1962), Il Sorpasso (1962), La Jetée (1962), Lawrence of Arabia (1962), Sign of the Lion (1962), Vivre Sa Vie (1962), 8½ (1963), High and Low (1963), The House Is Black (1963), Band of Outsiders (1964), Dr. Strangelove or: How I Learned to Stop Worrying and Love the Bomb (1964), I Am Cuba (1964), Red Desert (1964), The Killers (1964), The Umbrellas of Cherbourg (1964), Doctor Zhivago (1965), Pierrot le Fou (1965), Andrei Rublev (1966), Au Hasard Balthazar (1966), Daisies (1966), How the Grinch Stole Christmas! - The Ultimate Edition (1966), The Battle of Algiers (1966), The Good, the Bad and the Ugly (1966), The Hunt (1966), La Chinoise (1967), The Collector (1967), 2001: A Space Odyssey (1968), Les Biches (1968), Once Upon a Time in the West (1968), Rosemary's Baby (1968), The Swimmer (1968), The Valley of the Bees (1968), Antonio das Mortes (1969), Funeral Parade of Roses (1969), La Piscine (1969), My Night at Maud's (1969), The Milky Way (1969)
 
 ## 257 CHILLER: Chiller
 
@@ -460,6 +461,72 @@ Between programs: no commercials (an up-next card).
 
 - **family** (29): Roman Holiday (1953), Ball of Fire (1941), Star Wars: Episode IV - A New Hope (1977), Star Wars: Episode V - The Empire Strikes Back (1980), Star Wars: Episode VI - Return of the Jedi (1983), The NeverEnding Story (1984), The NeverEnding Story II: The Next Chapter (1990), The Princess Bride (1987), Beetlejuice (1988), Dead Poets Society (1989), Home Alone (1990), Edward Scissorhands (1990), Don't Tell Mom the Babysitter's Dead (1991), Home Alone 2: Lost in New York (1992), Hocus Pocus (1993), The Brady Bunch Movie (1995), Halloweentown (1998), The Little Vampire (2000), Spy Kids (2001), Bend It Like Beckham (2002), Spider-Man (2002), Big Fish (2003), Pirates of the Caribbean: The Curse of the Black Pearl (2003), Spider-Man 2 (2004), WALL·E (2008), Dragon Ball Super: Broly (2018), Little Shop of Horrors (1986), Star Wars: Episode I - The Phantom Menace (1999), Star Wars: Episode II - Attack of the Clones (2002)
 
+## 295 PBSKIDS: PBS Kids
+
+*Sesame Street at 7, 11 and 7. Mister Rogers after it, Arthur at 3, Teletubbies before bed.*
+
+Between programs: no commercials (an up-next card).
+
+| Starts | Programming |
+|---|---|
+| 6:00 am | Barney & Friends (in order) |
+| 6:30 am | Teletubbies (in order) |
+| 7:00 am | Sesame Street (in order) |
+| 8:00 am | Mister Rogers' Neighborhood (in order) |
+| 8:30 am | Caillou (in order) |
+| 9:00 am | Dragon Tales (in order) |
+| 9:30 am | Clifford the Big Red Dog (in order) |
+| 10:00 am | Barney & Friends (in order) |
+| 10:30 am | Teletubbies (in order) |
+| 11:00 am | Sesame Street (in order) |
+| 12:00 pm | Mister Rogers' Neighborhood (in order) |
+| 12:30 pm | Between the Lions (in order) |
+| 1:00 pm | Reading Rainbow (in order) |
+| 1:30 pm | Zoboomafoo (in order) |
+| 2:00 pm | Shining Time Station (in order) |
+| 2:30 pm | The Big Comfy Couch (in order) |
+| 3:00 pm | Arthur (in order) |
+| 4:00 pm | Clifford the Big Red Dog (in order) |
+| 4:30 pm | Dragon Tales (in order) |
+| 5:00 pm | Arthur (in order) |
+| 5:30 pm | The Berenstain Bears (in order) |
+| 6:00 pm | Lamb Chop's Play-Along (in order) |
+| 6:30 pm | Barney & Friends (in order) |
+| 7:00 pm | Sesame Street (in order) |
+| 8:00 pm | Mister Rogers' Neighborhood (in order) |
+| 8:30 pm | Teletubbies (in order) |
+| 9:00 pm | Barney & Friends (in order) / Mister Rogers' Neighborhood (in order) / Teletubbies (in order) / Dragon Tales (in order) / Clifford the Big Red Dog (in order) / Caillou (in order) / Between the Lions (in order) / Reading Rainbow (in order) / Zoboomafoo (in order) / Shining Time Station (in order) / The Big Comfy Couch (in order) / Lamb Chop's Play-Along (in order) / The Berenstain Bears (in order) / Arthur (in order) (alternating) |
+
+- **Barney & Friends**: 156 episodes
+
+- **Arthur**: 253 episodes
+
+- **Mister Rogers' Neighborhood**: 305 episodes
+
+- **Sesame Street**: 240 episodes
+
+- **Teletubbies**: 365 episodes
+
+- **Dragon Tales**: 94 episodes
+
+- **Clifford the Big Red Dog**: 65 episodes
+
+- **Caillou**: 79 episodes
+
+- **Between the Lions**: 134 episodes
+
+- **Reading Rainbow**: 155 episodes
+
+- **Zoboomafoo**: 65 episodes
+
+- **Shining Time Station**: 50 episodes
+
+- **The Big Comfy Couch**: 100 episodes
+
+- **Lamb Chop's Play-Along**: 22 episodes
+
+- **The Berenstain Bears**: 40 episodes
+
 ## 296 CN: Cartoon Network
 
 *Cartoon Cartoons at 3, Toonami at 4, [adult swim] at 11.*
@@ -552,13 +619,13 @@ Between programs: commercials.
 |---|---|
 | 6:00 am | Summer: 19 films, shuffled |
 
-- **romance** (26): Roman Holiday (1953), Bonjour Tristesse (1958), The Umbrellas of Cherbourg (1964), My Night at Maud's (1969), Claire's Knee (1970), Love in the Afternoon (1972), Pauline at the Beach (1983), A Room with a View (1986), The Green Ray (1986), Shag (1989), Cinema Paradiso (1988), The Wedding Banquet (1993), True Romance (1993), Before Sunrise (1995), Haru (1996), In the Mood for Love (2000), Punch-Drunk Love (2002), Love Actually (2003), Under the Tuscan Sun (2003), Before Sunset (2004), Certified Copy (2010), A Bigger Splash (2015), The Love Witch (2016), Phantom Thread (2017), Fallen Leaves (2023), Love Streams (1984)
+- **romance** (26): Roman Holiday (1953), Bonjour Tristesse (1958), The Umbrellas of Cherbourg (1964), My Night at Maud's (1969), Claire's Knee (1970), Love in the Afternoon (1972), Pauline at the Beach (1983), A Room with a View (1986), The Green Ray (1986), Shag (1989), Cinema Paradiso (1988), The Wedding Banquet (1993), True Romance (1993), Before Sunrise (1995), (Haru) (1996), In the Mood for Love (2000), Punch-Drunk Love (2002), Love Actually (2003), Under the Tuscan Sun (2003), Before Sunset (2004), Certified Copy (2010), A Bigger Splash (2015), The Love Witch (2016), Phantom Thread (2017), Fallen Leaves (2023), Love Streams (1984)
 
 - **spooky** (20): Hocus Pocus (1993), Halloweentown (1998), The Little Vampire (2000), Beetlejuice (1988), Gremlins (1984), Gremlins 2: The New Batch (1990), Arachnophobia (1990), Little Shop of Horrors (1986), Edward Scissorhands (1990), The Midnight Hour (1985), Killer Klowns from Outer Space (1988), The Return of the Living Dead (1985), An American Werewolf in London (1981), Mars Attacks! (1996), The Others (2001), The Sixth Sense (1999), Cat People (1982), The Company of Wolves (1984), Army of Darkness (1992), Phantom of the Paradise (1974)
 
 - **halloween** (6): Halloween (1978), Halloween II (1981), Halloween III: Season of the Witch (1982), Halloween 4: The Return of Michael Myers (1988), Halloween: The Curse of Michael Myers (1995), Halloween H20: 20 Years Later (1998)
 
-- **christmas** (15): It's a Wonderful Life (1946), How the Grinch Stole Christmas! (1966), How the Grinch Stole Christmas (2000), Home Alone (1990), Home Alone 2: Lost in New York (1992), The Muppet Christmas Carol (1992), Miracle on 34th Street (1994), Christmas Vacation (1989), Love Actually (2003), Tokyo Godfathers (2003), The Holdovers (2023), Gremlins (1984), Planes, Trains & Automobiles (1987), Kiss Kiss Bang Bang (2005), Bad Santa (2003)
+- **christmas** (15): It's a Wonderful Life (1946), How the Grinch Stole Christmas! - The Ultimate Edition (1966), How the Grinch Stole Christmas (2000), Home Alone (1990), Home Alone 2: Lost in New York (1992), The Muppet Christmas Carol (1992), Miracle on 34th Street (1994), Christmas Vacation (1989), Love Actually (2003), Tokyo Godfathers (2003), The Holdovers (2023), Gremlins (1984), Planes, Trains & Automobiles (1987), Kiss Kiss Bang Bang (2005), Bad Santa (2003)
 
 - **summer** (19): The Swimmer (1968), La Piscine (1969), Summer Lovers (1982), Pauline at the Beach (1983), The Green Ray (1986), Shag (1989), Do the Right Thing (1989), Jamon Jamon (1992), Dazed and Confused (1993), Before Sunrise (1995), A Summer's Tale (1996), Stealing Beauty (1996), Y Tu Mamá También (2001), Bend It Like Beckham (2002), Under the Tuscan Sun (2003), A Bigger Splash (2015), Everybody Wants Some!! (2016), Mid90s (2018), Fast Times at Ridgemont High (1982)
 
@@ -1013,7 +1080,7 @@ Between programs: commercials.
 |---|---|
 | 6:00 am | Nippon: 27 films, shuffled |
 
-- **nippon** (27): A Page of Madness (1926), Ikiru (1952), Seven Samurai (1954), Jigoku (1960), Harakiri (1962), High and Low (1963), Funeral Parade of Roses (1969), Lady Snowblood (1973), Love Hotel (1985), Tampopo (1985), Ran (1985), Sweet Home (1989), Haru (1996), Cure (1997), Rainy Dog (1997), Audition (1999), Dead or Alive (1999), Wild Zero (1999), Dead or Alive 2: Birds (2000), Nobody Knows (2004), The Taste of Tea (2004), Occult (2009), Bad Film (2012), Helter Skelter (2012), Like Someone in Love (2012), Videophobia (2020), Drive My Car (2021)
+- **nippon** (27): A Page of Madness (1926), Ikiru (1952), Seven Samurai (1954), Jigoku (1960), Harakiri (1962), High and Low (1963), Funeral Parade of Roses (1969), Lady Snowblood (1973), Love Hotel (1985), Tampopo (1985), Ran (1985), Sweet Home (1989), (Haru) (1996), Cure (1997), Rainy Dog (1997), Audition (1999), Dead or Alive (1999), Wild Zero (1999), Dead or Alive 2: Birds (2000), Nobody Knows (2004), The Taste of Tea (2004), Occult (2009), Bad Film (2012), Helter Skelter (2012), Like Someone in Love (2012), Videophobia (2020), Drive My Car (2021)
 
 ## 619 AZN: AZN Television
 

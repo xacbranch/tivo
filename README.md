@@ -43,6 +43,7 @@ The sample lineup is set in Albuquerque and northern New Mexico (Mountain time).
 | 8 | Dirty's Golf Weather | weather: how Albuquerque's city golf courses are playing, with flyovers of every hole |
 | 9 | The Golf Channel | archive.org: Golf Channel shows taped 2001–2005, instruction tapes and golf comedies |
 | 203–629 | HBO, Cinemax, TCM, AMC, Sci Fi, Comedy Central, Lifetime, Bravo, IFC, Sundance, the Encores, Anime Network, Funimation and 40 more | the Plex library: 62 channels curated film by film in `LIBRARY_CHANNELS`, on DirecTV's 2005 numbers, with 2000s commercials between programs; built only when the library share is mounted |
+| 295 | PBS Kids | archive.org: Barney, Sesame Street, Mister Rogers, Arthur, Teletubbies, Dragon Tales, Clifford, Reading Rainbow and seven more, whole runs, on the PBS Kids channel's daily strip; no commercials |
 | 296 | Cartoon Network | archive.org off-air tapes 1998–2003 around the library's Cartoon Cartoons, Dragon Ball, Sailor Moon and Naruto; Toonami at 5, [adult swim] at 11 |
 | 299 | Nickelodeon | archive.org: off-air tapes 1998–2003, SNICK on Saturday, TEENick on Sunday, Nick at Nite after 8 |
 | 354 | G4 | archive.org: Attack of the Show! live at 5, X-Play at 6, on G4's real 2008 grid |
@@ -192,6 +193,8 @@ dict(num='716', call='FORENSC', name='Forensic Files', tagline='No witnesses, ju
                  'Adam Sessler and Morgan Webb review the latest videogames.', longest=30),
 'xplay_again': again('xplay'),       # the same episode again later (a network's reruns)
 ```
+
+`archive_item(id, show, year, genres, blurb, longest=, shortest=)` takes a series that someone uploaded as *one* item holding every episode (the usual shape for a kids' show: `barney-friends` is 230 files), or a list of items, one per season. Each video file becomes an episode, in file-name order, with its title, season, number and air date read from the file's name (`Dragon Tales - S01E02 - The Forest of Darkness.mp4`, `Reading.Rainbow.S01E01.Tight.Times.480p.AMZN.WEB-DL.mkv`, `Sesame Street - Episode 3851 (January 3, 2000).mp4` all work). `longest` and `shortest` (minutes) leave out specials and promos. An episode shorter than a half hour still takes the whole slot (the rest is the "up next" card, or commercials), so 10-minute shows don't suit it yet.
 
 `archive(collection, …)` takes every item in an archive.org collection (search `collection:NAME` at archive.org, or open a "collection" page) as an episode, oldest first, using archive.org's own H.264 copy when there is one. Episode titles come from the item's title or file name; specials keep their name ("Best of 2011 Awards") and dailies go by air date. `longest` drops the long specials that wouldn't fit a regular slot.
 
@@ -411,7 +414,7 @@ Work in `tools/channels.py`, then run `npm run build` after each change and fix 
 3. **archive.org channels:**
    - **Find recordings:** search archive.org for their networks and years (`"cartoon network" 1999`, `nickelodeon 2001 commercials`, `"mtv" 1998 vhs`), and use the advanced search API: `https://archive.org/advancedsearch.php?q=QUERY&fl[]=identifier&fl[]=title&rows=200&output=json`.
    - **Check what's playable:** `https://archive.org/metadata/ID` lists each item's files and lengths. Prefer items with an `h.264` derivative (fast, small).
-   - **Build the schedule:** off-air tapes go in `TAPES` and `tapes()` pools; a show's whole run goes in `archive()`; one-offs go in `archive_list()`. Then give the channel the network's real schedule (Wayback Machine program grids), shifted to their time zone where the network had one feed.
+   - **Build the schedule:** off-air tapes go in `TAPES` and `tapes()` pools; a show's whole run goes in `archive()` when each episode is its own item, or `archive_item()` when one item holds them all; one-offs go in `archive_list()`. Then give the channel the network's real schedule (Wayback Machine program grids), shifted to their time zone where the network had one feed.
 4. **Golf weather (`GOLF_WEATHER`)**, if they golf: find their city's public courses with the OpenGolfAPI search and OpenStreetMap ids (see above). Run `python3 tools/golf_data.py` and check how many holes are mapped. Rebrand `name` and `logo`.
 5. **Logos:** fetch each network's logo from the years they chose (Logopedia's API, as above), save to `ui/assets/logos/`, and check it looks right on the light chip in the guide.
 6. **Their own videos (optional):** `folder()` channels under `MEDIA_ROOT`. For a Plex library, mount its share, set `LIBRARY_ROOT` (and `PLEX_PATH_PREFIX` if Plex runs on a NAS) and put channels in `LIBRARY_CHANNELS` (`tools/plex.py` reads the library; see [A Plex library](#a-plex-library)). Films are named "Title (Year)" exactly as Plex has them; the build stops on one it can't find, so fix the name or the match in Plex.

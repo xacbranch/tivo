@@ -171,6 +171,53 @@ class Archive:
             return ''
 
 
+EP_TAGS = r'(?i)\b(hdtv|sdtv|pdtv|webrip|web-?dl|amzn|amazon|dvdrip|bluray|480p|576p|720p|1080p|x264|h\.?264|xvid|aac2?|ddp?2?(\.0)?|ia)\b'
+
+
+def episode_fields(path, show):
+    """An episode's title, season, number and air date from a video file's name, as uploaders
+    write them: "Dragon Tales - S01E02 - The Forest of Darkness", "Reading.Rainbow.S01E01.Tight.
+    Times.480p.AMZN.WEB-DL", "Sesame Street - Episode 3851 (January 3, 2000)", "001NedsBicycle",
+    "Mister Rogers' Neighborhood Season 1979 Episode 1461 Goes to School Part 1"."""
+    norm = lambda s: re.sub(r'[^a-z0-9]', '', s.lower())
+    s = re.sub(r'\.(mp4|m4v|mkv|avi|mpe?g|mov|webm)$', '', os.path.basename(path), flags=re.I)
+    s = re.sub(r'\[[^\]]*\]', ' ', s).replace('_', ' ').replace('\u2122', '').replace('\u2013', '-')  # "[High Quality]" tags
+    if ' ' not in s:
+        s = s.replace('.', ' ')  # a scene-style name: dots for spaces
+    tag = re.search(EP_TAGS, s)   # the title, then source, codec and group: keep the title
+    if tag and tag.start() > 0:
+        s = s[:tag.start()]
+    out = dict(t='', se=None, ep=None, aired='')
+    m = re.search(r'\(([A-Z][a-z]+ \d{1,2}, \d{4})\)', s)   # (January 3, 2000)
+    if m:
+        out['aired'] = m.group(1)
+        s = s.replace(m.group(0), ' ')
+    s = re.sub(r'^\d{4}-\d{2}-\d{2}\s*-?\s*', '', s)         # a leading 1988-08-29
+    m = re.search(r'(?i)\bS(\d{1,2})\s?E(\d{1,3})[a-z]?(?:\s?-?\s?E?\d{1,3})?\b', s) or re.search(r'\b(\d{1,2})x(\d{2,3})\b', s) \
+        or re.search(r'(?i)\bSeason (\d+),? Episode (\d+)\b', s)
+    if m:
+        out['se'], out['ep'] = int(m.group(1)), int(m.group(2))
+        s = s.replace(m.group(0), ' - ')
+    else:
+        m = re.search(r'(?i)\bEpisode (\d+)\b', s) or re.search(r'(?i)\bE(\d{1,3})\b', s) or re.match(r'^(\d{1,4})(?=[A-Za-z])', s)
+        if m:
+            out['ep'] = int(m.group(1))
+            s = s.replace(m.group(0), ' - ', 1)
+    if out['se'] and out['se'] > 100:  # "Season 1979": a year, not a season
+        out['se'] = None
+    s = re.sub(r'\(\s*[-/]*\s*\)', '', s)   # "(S04E12)" leaves "( - )" behind
+    segs = [x.strip(' .-') for x in re.split(r'\s+-\s+|\s*-\s*(?=\s)|(?<=\s)-\s*', s)]
+    segs = [x for x in segs if x and not re.fullmatch(r'(?i)(season \d+|\d{4}|\d+|disc \d+)', x)]
+    segs = [x for x in segs if norm(x) != norm(show)]               # the show's own name
+    word = next((w for w in re.findall(r'[a-z0-9]+', show.lower()) if len(w) >= 3), show.lower())
+    while len(segs) > 1 and norm(segs[0]).startswith(word) and len(segs[0].split()) <= 6:
+        segs.pop(0)                                                  # "Barney & The Backyard Gang", "Jay Jay Mysteries"
+    segs = [re.sub(r'(?<=[a-z])(?=[A-Z])', ' ', x) if ' ' not in x and re.search(r'[a-z][A-Z]', x) else x for x in segs]
+    t = re.sub(r'(?i)\s*\b(vhs( tape| rip)?|dvd rip)$', '', re.sub(r'\s+', ' ', ' / '.join(segs)).strip())  # "... VHS Tape"
+    out['t'] = t.title() if t and t == t.upper() else t
+    return out
+
+
 # ── your own videos ───────────────────────────────────────────────────────────
 
 def folder_videos(rel):
@@ -340,6 +387,30 @@ def resolve(channels, archive, lib=None):
                     programs[e['id']] = dict(k='e', sh=pool['show'], shy=pool['year'], t=e['name'] or e['aired'], g=pool['genres'],
                                              r='', d=round(e['secs'] / 60, 1), s=desc[:420], ia=e['ia'])
                 pools[key] = dict(order=pool['order'], items=[e['id'] for e in eps])
+            elif kind == 'archive_item':
+                # every episode of a series from one archive.org item (or one per season)
+                found = archive.items(pool['items'])
+                items = []
+                for ident in pool['items']:
+                    e = found.get(ident)
+                    if not e:
+                        print(f"  {ch['call']}/{key}: archive.org/details/{ident} is unavailable right now or has no video; skipping", file=sys.stderr)
+                        continue
+                    for i, part in enumerate(e['parts']):
+                        mins = part['secs'] / 60
+                        if mins < pool['shortest'] or (pool['longest'] and mins > pool['longest']):
+                            continue
+                        f = episode_fields(part['file'], pool['show'])
+                        desc = pool['blurb'] + (f" Originally aired {f['aired']}." if f['aired'] else '')
+                        pid = f'ia_{ident}_{i}'
+                        programs[pid] = dict(k='e', sh=pool['show'], shy=pool['year'], t=f['t'] or f['aired'] or (f"Episode {f['ep']}" if f['ep'] else ''),
+                                             g=pool['genres'], r=pool['rating'], d=round(mins, 1), s=desc[:420], ia=f"{ident}/{part['file']}",
+                                             **{k: f[k] for k in ('se', 'ep') if f[k]})
+                        items.append(pid)
+                if items:
+                    pools[key] = dict(order=pool['order'], items=items)
+                else:
+                    print(f"  {ch['call']}/{key}: nothing playable in {', '.join('archive.org/details/' + i for i in pool['items'])}", file=sys.stderr)
             elif kind == 'archive_list':
                 found = archive.items([it['id'] for it in pool['items']])
                 items = []

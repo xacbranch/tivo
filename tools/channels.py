@@ -14,6 +14,7 @@ Channel kinds:
 
 Pool kinds (for CHANNELS):
   archive(collection, ...)   a series on archive.org: one item per episode, in air-date order
+  archive_item(id, ...)      a series uploaded as one item holding every episode (or one per season)
   again(pool)                the episode another pool aired last (same-day repeats)
   archive_list(...)          standalone archive.org videos, each its own program
   tapes(*keys)               off-air recordings from TAPES, aired straight through
@@ -50,6 +51,15 @@ def archive(collection, show, year, genres, blurb, longest=None, order='sequenti
     specials that wouldn't fit a regular slot)."""
     return {'kind': 'archive', 'collection': collection, 'show': show, 'year': year, 'genres': genres,
             'blurb': blurb, 'longest': longest, 'order': order}
+
+
+def archive_item(ident, show, year, genres, blurb, longest=None, shortest=5, rating='', order='sequential'):
+    """A series uploaded to archive.org as one item holding every episode (ident: its
+    identifier, or a list of them, one per season): each video file is an episode, in
+    file-name order, titled from its name. longest / shortest (minutes) leave out the specials
+    and promos that wouldn't fit a regular slot."""
+    return {'kind': 'archive_item', 'items': [ident] if isinstance(ident, str) else list(ident), 'show': show, 'year': year,
+            'genres': list(genres), 'blurb': blurb, 'longest': longest, 'shortest': shortest, 'rating': rating, 'order': order}
 
 
 def again(pool):
@@ -155,6 +165,56 @@ CHANNELS = [
         dp('18:00', 'teennick', hard=True, days=[0]), dp('20:00', 'nickatnite', hard=True, days=[0, 1, 2, 3, 4, 5]),
         dp('20:00', 'snick', hard=True, days=[6]), dp('22:00', 'nickatnite', days=[6]),
         dp('02:00', 'nick'),
+    ]),
+    # PBS Kids: the shows, whole runs, as uploaded to archive.org (one item per series), on
+    # the PBS Kids channel's strip (1999-2005; DirecTV gave 295 to Sprout in 2005). No
+    # commercials, like PBS: an "up next" card between shows. Sesame Street is an hour, the
+    # rest half-hours; shows cut in 10-minute episodes (Bob the Builder, Jay Jay) would leave
+    # 20-minute gaps, so they're not here yet.
+    dict(num='295', call='PBSKIDS', name='PBS Kids', logo='PBSKIDS.svg', ads=None,
+         tagline='Sesame Street at 7, 11 and 7. Mister Rogers after it, Arthur at 3, Teletubbies before bed.', pools={
+        'barney': archive_item('barney-friends', 'Barney & Friends', 1992, ['Children', 'Educational'],
+                               'Barney, Baby Bop and BJ sing and play with the kids at school.', longest=30, rating='TV-Y'),
+        'arthur': archive_item('arthur-1996-complete_202203', 'Arthur', 1996, ['Children', 'Animation'],
+                               "Arthur Read, D.W., Buster and Francine, in Elwood City. Marc Brown's books.", longest=30, rating='TV-Y'),
+        'rogers': archive_item('mister-rogers-neighborhood-complete-50th-anniversary-tv-series', "Mister Rogers' Neighborhood", 1968,
+                               ['Children', 'Educational'], 'Fred Rogers, his neighbors, and the trolley to the Neighborhood of Make-Believe.',
+                               longest=30, rating='TV-Y'),
+        'sesame': archive_item('sesame-street-2000s', 'Sesame Street', 1969, ['Children', 'Educational'],
+                               'Elmo, Big Bird, Oscar and the gang, with the letters and numbers of the day.', longest=60, shortest=40, rating='TV-Y'),
+        'teletubbies': archive_item('teletubbies_202012', 'Teletubbies', 1997, ['Children'],
+                                    'Tinky Winky, Dipsy, Laa-Laa and Po, over the hills and far away.', longest=30, rating='TV-Y'),
+        'dragontales': archive_item('dragon-tales-full-series', 'Dragon Tales', 1999, ['Children', 'Animation'],
+                                    'Emmy and Max wish with all their hearts, and go to Dragon Land.', longest=30, rating='TV-Y'),
+        'clifford': archive_item('clifford-the-big-red-dog-s-01e-20-clifford-on-parade-follow-the-leader', 'Clifford the Big Red Dog', 2000,
+                                 ['Children', 'Animation'], 'Emily Elizabeth and her very big red dog, on Birdwell Island.', longest=30, rating='TV-Y'),
+        'caillou': archive_item('caillou-tv-series', 'Caillou', 1997, ['Children', 'Animation'],
+                                'A four-year-old, his family and his cat Gilbert.', longest=30, shortest=15, rating='TV-Y'),
+        'lions': archive_item('between-the-lions-2000', 'Between the Lions', 2000, ['Children', 'Educational'],
+                              'Theo, Cleo, Lionel and Leona run the library, and learn to read.', longest=30, shortest=15, rating='TV-Y'),
+        'rainbow': archive_item('ReadingRainbowTVSeries', 'Reading Rainbow', 1983, ['Children', 'Educational'],
+                                "LeVar Burton and a book. But you don't have to take his word for it.", longest=30, rating='TV-Y'),
+        'zoboo': archive_item(['zoboomafoo-season-1', 'zoboomafoo.-season-2'], 'Zoboomafoo', 1999, ['Children', 'Educational'],
+                              'The Kratt brothers and a leaping lemur meet the animals at Animal Junction.', longest=30, rating='TV-Y'),
+        'shining': archive_item('shining-time-station_202109', 'Shining Time Station', 1989, ['Children'],
+                                'Mr. Conductor tells Thomas the Tank Engine stories at a small-town railway station.', longest=30, rating='TV-Y'),
+        'couch': archive_item('the-big-comfy-couch', 'The Big Comfy Couch', 1992, ['Children'],
+                              'Loonette the clown and her doll Molly, on a very big couch.', longest=30, rating='TV-Y'),
+        'lambchop': archive_item('lamb-chops-play-along', "Lamb Chop's Play-Along", 1992, ['Children'],
+                                 'Shari Lewis, Lamb Chop, Charlie Horse and Hush Puppy, and the song that never ends.', longest=30, rating='TV-Y'),
+        'bears': archive_item('TheBerenstainBearsFull', 'The Berenstain Bears', 2003, ['Children', 'Animation'],
+                              'Brother, Sister, Mama and Papa Bear, down a sunny dirt road deep in Bear Country.', longest=30, rating='TV-Y'),
+        'night': rotate('barney', 'rogers', 'teletubbies', 'dragontales', 'clifford', 'caillou', 'lions', 'rainbow', 'zoboo',
+                        'shining', 'couch', 'lambchop', 'bears', 'arthur'),
+    }, dayparts=[
+        dp('06:00', 'barney'), dp('06:30', 'teletubbies'), dp('07:00', 'sesame', hard=True),
+        dp('08:00', 'rogers'), dp('08:30', 'caillou'), dp('09:00', 'dragontales'), dp('09:30', 'clifford'),
+        dp('10:00', 'barney'), dp('10:30', 'teletubbies'), dp('11:00', 'sesame', hard=True),
+        dp('12:00', 'rogers'), dp('12:30', 'lions'), dp('13:00', 'rainbow'), dp('13:30', 'zoboo'),
+        dp('14:00', 'shining'), dp('14:30', 'couch'), dp('15:00', 'arthur', hard=True),
+        dp('16:00', 'clifford'), dp('16:30', 'dragontales'), dp('17:00', 'arthur'), dp('17:30', 'bears'),
+        dp('18:00', 'lambchop'), dp('18:30', 'barney'), dp('19:00', 'sesame', hard=True),
+        dp('20:00', 'rogers'), dp('20:30', 'teletubbies'), dp('21:00', 'night'),
     ]),
     dict(num='354', call='G4', name='G4', logo='G4.svg', ads='general',
          tagline='Videogame TV: Attack of the Show! live at 5, X-Play at 6.', pools={
@@ -581,7 +641,7 @@ HALLOWEEN_FRANCHISE = movies(
     'Halloween H20: 20 Years Later (1998)', order='sequential')
 
 CHRISTMAS = movies(
-    "It's a Wonderful Life (1946)", 'How the Grinch Stole Christmas! (1966)', 'How the Grinch Stole Christmas (2000)',
+    "It's a Wonderful Life (1946)", 'How the Grinch Stole Christmas! - The Ultimate Edition (1966)', 'How the Grinch Stole Christmas (2000)',
     'Home Alone (1990)', 'Home Alone 2: Lost in New York (1992)', 'The Muppet Christmas Carol (1992)',
     'Miracle on 34th Street (1994)', 'Christmas Vacation (1989)', 'Love Actually (2003)', 'Tokyo Godfathers (2003)',
     'The Holdovers (2023)', 'Gremlins (1984)', 'Planes, Trains & Automobiles (1987)', 'Kiss Kiss Bang Bang (2005)', 'Bad Santa (2003)')
@@ -1347,7 +1407,7 @@ LIBRARY_CHANNELS = [
          tagline='Christmas movies around the clock. Holiday cartoons weekend mornings, holiday episodes Sundays at 8, '
                  'the naughty list after 10.', pools={
         'films': movies(
-            "It's a Wonderful Life (1946)", 'How the Grinch Stole Christmas! (1966)', 'Gremlins (1984)',
+            "It's a Wonderful Life (1946)", 'How the Grinch Stole Christmas! - The Ultimate Edition (1966)', 'Gremlins (1984)',
             'Christmas Vacation (1989)', 'Home Alone (1990)', 'Edward Scissorhands (1990)',
             'Home Alone 2: Lost in New York (1992)', 'The Muppet Christmas Carol (1992)', 'Miracle on 34th Street (1994)',
             'Smoke (1995)', 'Stepmom (1998)', 'How the Grinch Stole Christmas (2000)', 'Love Actually (2003)',
